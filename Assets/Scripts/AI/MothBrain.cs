@@ -15,10 +15,15 @@ namespace Untai.AI
     /// Setiap 0,15 detik keempat aksi dinilai (0..1) dan skor tertinggi dipilih:
     ///   Wander     : konstan rendah, melayang di sekitar sarang.
     ///   EatThread  : lapar x kedekatan titik benang x keberanian (+ bonus benang bergetar saat sulit).
-    ///   Flee       : kedekatan pemain x rasa takut (tinggi saat mudah), atau baru dihalau/kenyang.
+    ///   Flee       : kedekatan pemain x rasa takut (tinggi saat mudah), setelah kenyang, atau
+    ///                menghindar saat pemain menyergap (hanya difficulty tinggi).
     ///   ReturnNest : makin tinggi makin jauh dari sarang.
     /// Aksi yang sedang berjalan mendapat bonus kecil (histeresis) agar tidak berganti-ganti.
-    /// Keberanian, rasa takut, besar gigitan, dan ketertarikan pada ayunan berasal dari AIProfile (DDA).
+    /// Keberanian, rasa takut, besar gigitan, menghindar, dan ketertarikan pada ayunan berasal dari
+    /// AIProfile (DDA).
+    ///
+    /// Perlawanan: ngengat hanya mengincar benang di dekat pemain. Pemain yang menyentuh ngengat
+    /// menjatuhkannya (KO) dan mendapat kembali benang yang dicuri sejak checkpoint terakhir.
     /// </summary>
     public class MothBrain : MonoBehaviour
     {
@@ -36,6 +41,10 @@ namespace Untai.AI
         public float thinkInterval = 0.15f;
         public float hysteresis = 0.08f;
         public float wanderScore = 0.2f;
+        [Tooltip("Ngengat hanya mengincar benang yang berjarak sejauh ini dari pemain.")]
+        public float maxDistFromPlayer = 6f;
+        [Tooltip("Jarak pemain yang memicu menghindar (bila profil DDA mengizinkan).")]
+        public float dodgeRange = 2.5f;
 
         public int Id { get; private set; }
         public MothAction Action { get; private set; } = MothAction.Wander;
@@ -43,6 +52,10 @@ namespace Untai.AI
         public readonly float[] Scores = new float[ActionCount];
         public string LastDecision { get; private set; } = "melayang di sarang";
         public int Bites { get; private set; }
+        /// <summary>Ngengat sudah dijatuhkan pemain (sedang jatuh lalu hilang).</summary>
+        public bool Defeated { get; private set; }
+        /// <summary>Total ngengat yang dijatuhkan pemain (untuk HUD).</summary>
+        public static int TotalDefeated { get; private set; }
         public PlayerHealth Target { get; set; }
         public Vector3 Nest => _nest;
 
@@ -52,6 +65,11 @@ namespace Untai.AI
         static readonly Color ReturnColor = new Color(0.55f, 0.55f, 0.75f);
 
         Vector3 _nest;
+        static readonly Color DefeatedColor = new Color(0.45f, 0.42f, 0.5f);
+        float _stolen;
+        Vector3 _stolenTether;
+        float _fallSpeed;
+        PlayerMotor _motor;
         float _lastBite = -100f;
         float _scaredUntil;
         float _nextThink;
@@ -107,6 +125,7 @@ namespace Untai.AI
         {
             All.Clear();
             s_NextId = 0;
+            TotalDefeated = 0;
         }
 
         void ApplyProfile()
@@ -155,16 +174,21 @@ namespace Untai.AI
             _cachedTarget = Target;
             _thread = Target != null ? Target.GetComponent<ThreadController>() : null;
             _swing = Target != null ? Target.GetComponent<ThreadSwing>() : null;
+            _motor = Target != null ? Target.GetComponent<PlayerMotor>() : null;
         }
 
         void Update()
         {
+            if (Defeated) { UpdateFall(Time.deltaTime); return; }
             CacheTarget();
             Vector3 pos = transform.position;
 
-            // Pemain menyentuh ngengat = dihalau.
-            if (Target != null && Vector2.Distance(pos, Target.transform.position) < 0.9f && Time.time >= _scaredUntil)
-                _scaredUntil = Time.time + 2.5f;
+            // Pemain menyentuh ngengat = ngengat dijatuhkan (KO) dan benang curiannya kembali.
+            if (Target != null && Vector2.Distance(pos, Target.transform.position) < 0.9f)
+            {
+                KnockOut();
+                return;
+            }
 
             if (Time.time >= _nextThink)
             {
@@ -198,6 +222,8 @@ namespace Untai.AI
             float fear = Mathf.Clamp01(1f - playerDist / fleeRange);
             float flee = fear * _profile.mothFear;
             if (now < _scaredUntil) flee = Mathf.Max(flee, 0.9f);
+            bool dodging = Target != null && PlayerLunging(pos);
+            if (dodging) flee = Mathf.Max(flee, 0.85f);
 
             float fromNest = Vector2.Distance(pos, _nest);
             float home = Mathf.Clamp01((fromNest - leash * 0.5f) / leash);
@@ -213,17 +239,18 @@ namespace Untai.AI
             {
                 if (Scores[i] > bestScore) { best = i; bestScore = Scores[i]; }
             }
-            if (best != (int)Action) SetAction((MothAction)best, Reason((MothAction)best, vibration, now));
+            if (best != (int)Action) SetAction((MothAction)best, Reason((MothAction)best, vibration, now, dodging));
         }
 
-        string Reason(MothAction a, float vibration, float now)
+        string Reason(MothAction a, float vibration, float now, bool dodging)
         {
+            if (a == MothAction.Flee && dodging) return "menghindar sergapan pemain";
             switch (a)
             {
                 case MothAction.EatThread:
                     return vibration > 0.5f && _profile.mothTargetsSwing ? "benang bergetar, incar benang" : "lapar, ada benang dekat";
                 case MothAction.Flee:
-                    return now < _scaredUntil ? "dihalau / kenyang, menjauh" : "pemain terlalu dekat";
+                    return now < _scaredUntil ? "kenyang, menjauh" : "pemain terlalu dekat";
                 case MothAction.ReturnNest:
                     return "terlalu jauh dari sarang";
                 default:
@@ -231,18 +258,28 @@ namespace Untai.AI
             }
         }
 
-        /// <summary>Titik benang terdekat (jejak pemain) dalam jangkauan indera.</summary>
+        /// <summary>
+        /// Titik benang terdekat (jejak pemain) dalam jangkauan indera. Hanya benang yang masih dekat
+        /// pemain (maxDistFromPlayer) yang diincar, jadi ngengat tidak menggigit dari belakang setelah
+        /// pemain lewat, dan pemain selalu punya kesempatan menjatuhkannya.
+        /// </summary>
         bool FindThreadPoint(Vector3 pos, out Vector3 point, out float dist)
         {
             point = Vector3.zero;
             dist = senseRange;
-            if (_thread == null || _thread.TrailCount < 2) return false;
+            if (_thread == null || Target == null || _thread.TrailCount < 2) return false;
             bool found = false;
             float bestSqr = senseRange * senseRange;
+            float maxSqr = maxDistFromPlayer * maxDistFromPlayer;
+            Vector2 player = Target.transform.position;
             int n = _thread.TrailCount;
             for (int i = 1; i < n; i += 2)
             {
                 Vector3 p = _thread.GetTrailPoint(i);
+                float fromPlayer = ((Vector2)p - player).sqrMagnitude;
+                // Terlalu jauh dari pemain diabaikan; terlalu dekat juga, agar ngengat tidak
+                // menabrak pemain sendiri saat mengincar benang.
+                if (fromPlayer > maxSqr || fromPlayer < 2.25f) continue;
                 float d = ((Vector2)(p - pos)).sqrMagnitude;
                 if (d < bestSqr) { bestSqr = d; point = p; found = true; }
             }
@@ -310,6 +347,9 @@ namespace Untai.AI
             if (!CanBite()) return;
             float amount = _profile.mothBite;
             _thread.AddLength(-amount);
+            // Catat curian per titik tambat: setelah checkpoint baru, benang sudah pulih penuh.
+            if (_stolenTether != _thread.TetherPoint) { _stolen = 0f; _stolenTether = _thread.TetherPoint; }
+            _stolen += amount;
             _lastBite = Time.time;
             _scaredUntil = Time.time + 1.5f; // kenyang, menjauh sebentar
             Bites++;
@@ -317,6 +357,60 @@ namespace Untai.AI
             SetAction(MothAction.Flee, "menggigit benang -" + amount.ToString("0.0"));
             var director = GameDirector.Instance;
             if (director != null) director.Flash("Ngengat menggigit benang! -" + amount.ToString("0.0"));
+        }
+
+        // ---------- Perlawanan pemain ----------
+
+        /// <summary>
+        /// Pemain menyentuh ngengat: ngengat pingsan dan jatuh, lalu hilang sampai level dibangun
+        /// ulang. Benang yang dicurinya sejak checkpoint terakhir dikembalikan ke pemain.
+        /// </summary>
+        void KnockOut()
+        {
+            Defeated = true;
+            TotalDefeated++;
+            All.Remove(this); // tidak lagi dihitung di HUD
+            Data.GameplayParameters.Changed -= ApplyProfile;
+            float refund = 0f;
+            if (_thread != null && _stolen > 0f && _stolenTether == _thread.TetherPoint)
+            {
+                refund = _stolen;
+                _thread.AddLength(refund);
+            }
+            _stolen = 0f;
+            _fallSpeed = 2f;
+            _body.sharedMaterial = Prims.Mat(DefeatedColor);
+            if (_label != null)
+            {
+                _label.text = "M" + Id + " KO";
+                _label.color = DefeatedColor;
+            }
+            LastDecision = refund > 0f ? "dijatuhkan, benang kembali +" + refund.ToString("0.0") : "dijatuhkan pemain";
+            AIEvents.RaiseMothDefeated(refund);
+            var director = GameDirector.Instance;
+            if (director != null)
+                director.Flash(refund > 0f ? "Ngengat dijatuhkan! Benang +" + refund.ToString("0.0") : "Ngengat dijatuhkan!");
+        }
+
+        void UpdateFall(float dt)
+        {
+            _fallSpeed += 15f * dt;
+            transform.position += Vector3.down * _fallSpeed * dt;
+            transform.Rotate(0f, 0f, 540f * dt);
+            if (transform.position.y < _nest.y - 12f) Destroy(gameObject);
+        }
+
+        /// <summary>
+        /// Menghindar (hanya bila profil DDA mengizinkan): pemain dekat dan bergerak ke arah ngengat,
+        /// misalnya melompat untuk menyentuhnya.
+        /// </summary>
+        bool PlayerLunging(Vector3 pos)
+        {
+            if (!_profile.mothDodges || _motor == null || _motor.Body == null) return false;
+            Vector2 toMoth = pos - Target.transform.position;
+            if (toMoth.magnitude > dodgeRange) return false;
+            Vector2 v = _motor.Body.linearVelocity;
+            return v.magnitude > 2f && Vector2.Dot(v.normalized, toMoth.normalized) > 0.5f;
         }
 
         void Flap()

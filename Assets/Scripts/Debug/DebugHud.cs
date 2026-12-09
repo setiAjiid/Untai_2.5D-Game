@@ -197,7 +197,8 @@ namespace Untai.DebugTools
             }
             int bites = 0;
             for (int i = 0; i < moths.Count; i++) bites += moths[i].Bites;
-            sb.Append("  Ngengat ").Append(moths.Count).Append("  gigitan total ").Append(bites).Append('\n');
+            sb.Append("  Ngengat ").Append(moths.Count).Append("  gigitan total ").Append(bites)
+              .Append("  dijatuhkan ").Append(MothBrain.TotalDefeated).Append('\n');
             if (nearest != null && best < 20f)
             {
                 sb.Append("  M").Append(nearest.Id).Append(" <color=#")

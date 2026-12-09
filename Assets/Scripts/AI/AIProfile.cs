@@ -41,6 +41,8 @@ namespace Untai.AI
         public float mothBite;
         /// <summary>Batas bawah panjang benang (rasio dari panjang dasar DDA) agar level tetap bisa diselesaikan.</summary>
         public float mothFloorRatio;
+        /// <summary>Ngengat menghindar saat pemain menyergapnya (lebih sulit dijatuhkan).</summary>
+        public bool mothDodges;
 
         /// <summary>Gunting menunggu diam di samping jangkar (ambush), bukan berpatroli.</summary>
         public bool scissorsAmbush;
@@ -72,6 +74,7 @@ namespace Untai.AI
             p.mothTargetsSwing = a >= 0.5f;
             p.mothBite = Mathf.Lerp(1.5f, 3f, a);
             p.mothFloorRatio = Mathf.Lerp(0.85f, 0.7f, a);
+            p.mothDodges = a >= 0.6f;
 
             p.scissorsAmbush = a >= 0.5f;
             p.scissorsPredict = a >= 0.7f;
@@ -97,7 +100,8 @@ namespace Untai.AI
               .Append("  takut x").Append(mothFear.ToString("0.00"))
               .Append("  incar ayunan ").Append(mothTargetsSwing ? "YA" : "tidak")
               .Append("  gigit ").Append(mothBite.ToString("0.0"))
-              .Append("  batas benang ").Append((mothFloorRatio * 100f).ToString("0")).Append("%\n");
+              .Append("  batas benang ").Append((mothFloorRatio * 100f).ToString("0")).Append('%')
+              .Append("  menghindar ").Append(mothDodges ? "YA" : "tidak").Append('\n');
             sb.Append("  Gunting: ").Append(scissorsAmbush ? "AMBUSH di jangkar" : "patroli")
               .Append("  prediksi jangkar ").Append(scissorsPredict ? "YA" : "tidak")
               .Append("  ancang ").Append(scissorsWindup.ToString("0.00")).Append('s')
@@ -118,11 +122,16 @@ namespace Untai.AI
         public static void RaiseThreadBitten(float amount) => ThreadBitten?.Invoke(amount);
         public static void RaiseThreadCut() => ThreadCut?.Invoke();
 
+        /// <summary>Pemain menjatuhkan ngengat (panjang benang yang dikembalikan).</summary>
+        public static event Action<float> MothDefeated;
+        public static void RaiseMothDefeated(float refund) => MothDefeated?.Invoke(refund);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             ThreadBitten = null;
             ThreadCut = null;
+            MothDefeated = null;
         }
     }
 }
