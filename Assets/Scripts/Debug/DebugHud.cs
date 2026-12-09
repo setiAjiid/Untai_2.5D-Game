@@ -140,66 +140,77 @@ namespace Untai.DebugTools
             sb.Append('\n');
         }
 
+        static readonly int[] s_StateCounts = new int[6];
+
         void AppendEnemies(StringBuilder sb)
         {
-            sb.Append("\n<b><color=#ff9a9a>[5] GAME AI (Enemy FSM)</color></b>\n");
-            var all = EnemyBrain.All;
-            int patrol = 0, chase = 0, attack = 0, ret = 0;
-            for (int i = 0; i < all.Count; i++)
-            {
-                switch (all[i].State)
-                {
-                    case EnemyState.Patrol: patrol++; break;
-                    case EnemyState.Chase: chase++; break;
-                    case EnemyState.Attack: attack++; break;
-                    default: ret++; break;
-                }
-            }
-            sb.Append("  jumlah enemy ").Append(all.Count)
-              .Append("  | Patrol ").Append(patrol).Append("  Chase ").Append(chase)
-              .Append("  Attack ").Append(attack).Append("  Return ").Append(ret).Append('\n');
+            sb.Append("\n<b><color=#ff9a9a>[5] GAME AI</color></b>\n");
+            var profile = AIProfile.Current;
+            sb.Append("  profil DDA (agresi ").Append(profile.aggression.ToString("0.00")).Append("):\n");
+            profile.Describe(sb);
 
-            // Enemy terdekat dari pemain (jarak penuh 2D) beserta state-nya.
-            Vector3 player = thread != null ? thread.transform.position : Vector3.zero;
-            EnemyBrain nearest = null;
-            float nearestSqr = float.MaxValue;
-            for (int i = 0; i < all.Count; i++)
+            // Penjaga (HFSM): jumlah per state.
+            var all = EnemyBrain.All;
+            System.Array.Clear(s_StateCounts, 0, s_StateCounts.Length);
+            for (int i = 0; i < all.Count; i++) s_StateCounts[(int)all[i].State]++;
+            sb.Append("  Penjaga ").Append(all.Count).Append(" |");
+            for (int s = 0; s < s_StateCounts.Length; s++)
             {
-                Vector3 d = all[i].transform.position - player;
-                d.z = 0f;
-                if (d.sqrMagnitude < nearestSqr) { nearestSqr = d.sqrMagnitude; nearest = all[i]; }
+                var st = (EnemyState)s;
+                sb.Append(' ').Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(EnemyBrain.StateColor(st))).Append('>')
+                  .Append(EnemyBrain.StateLabel(st)).Append("</color> ").Append(s_StateCounts[s]);
             }
-            if (nearest != null)
-            {
-                sb.Append("  terdekat: <b>E").Append(nearest.Id).Append(" <color=#")
-                  .Append(ColorUtility.ToHtmlStringRGB(EnemyBrain.StateColor(nearest.State))).Append('>')
-                  .Append(EnemyBrain.StateLabel(nearest.State)).Append("</color></b>  jarak ")
-                  .Append(Mathf.Sqrt(nearestSqr).ToString("0.0")).Append('\n');
-            }
-            else sb.Append("  terdekat: (tidak ada enemy aktif)\n");
+            sb.Append('\n');
             if (all.Count > 0)
             {
                 var e0 = all[0];
-                sb.Append("  agresivitas ").Append(e0.Aggression.ToString("0.00"))
-                  .Append(" -> deteksi ").Append(e0.detectRange.ToString("0.0"))
+                sb.Append("  -> deteksi ").Append(e0.detectRange.ToString("0.0"))
                   .Append("  kejar ").Append(e0.chaseSpeed.ToString("0.0"))
                   .Append("  ancang ").Append(e0.attackWindup.ToString("0.00"))
                   .Append("s  jeda ").Append(e0.attackCooldown.ToString("0.0")).Append("s\n");
             }
-            // Tampilkan enemy terdekat dari pemain (maksimal 4) beserta state-nya.
+
+            // Penjaga terdekat (maksimal 3) beserta state dan alasan keputusannya.
             Vector3 pp = thread != null ? thread.transform.position : Vector3.zero;
             int shown = 0;
-            for (int i = 0; i < all.Count && shown < 4; i++)
+            for (int i = 0; i < all.Count && shown < 3; i++)
             {
                 var e = all[i];
                 float d = Mathf.Abs(e.transform.position.x - pp.x);
-                if (d > 25f) continue;
+                if (d > 20f) continue;
                 shown++;
                 sb.Append("  E").Append(e.Id).Append(' ')
                   .Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(EnemyBrain.StateColor(e.State))).Append('>')
                   .Append(EnemyBrain.StateLabel(e.State)).Append("</color>")
                   .Append("  jarak ").Append(d.ToString("0.0"))
-                  .Append("  waktu state ").Append(e.StateTime.ToString("0.0")).Append("s\n");
+                  .Append("  <color=#cccccc>").Append(e.LastDecision).Append("</color>\n");
+            }
+
+            // Ngengat (Utility AI): skor tiap aksi untuk ngengat terdekat.
+            var moths = MothBrain.All;
+            MothBrain nearest = null;
+            float best = float.MaxValue;
+            for (int i = 0; i < moths.Count; i++)
+            {
+                float d = Vector2.Distance(moths[i].transform.position, pp);
+                if (d < best) { best = d; nearest = moths[i]; }
+            }
+            int bites = 0;
+            for (int i = 0; i < moths.Count; i++) bites += moths[i].Bites;
+            sb.Append("  Ngengat ").Append(moths.Count).Append("  gigitan total ").Append(bites).Append('\n');
+            if (nearest != null && best < 20f)
+            {
+                sb.Append("  M").Append(nearest.Id).Append(" <color=#")
+                  .Append(ColorUtility.ToHtmlStringRGB(MothBrain.ActionColor(nearest.Action))).Append('>')
+                  .Append(MothBrain.ActionLabel(nearest.Action)).Append("</color>  <color=#cccccc>")
+                  .Append(nearest.LastDecision).Append("</color>\n  skor:");
+                for (int a = 0; a < MothBrain.ActionCount; a++)
+                {
+                    bool chosen = a == (int)nearest.Action;
+                    sb.Append(' ').Append(chosen ? "<b>" : "").Append(MothBrain.ActionLabel((MothAction)a)).Append(' ')
+                      .Append(nearest.Scores[a].ToString("0.00")).Append(chosen ? "</b>" : "");
+                }
+                sb.Append('\n');
             }
         }
 
