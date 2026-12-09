@@ -140,7 +140,7 @@ namespace Untai.DebugTools
             sb.Append('\n');
         }
 
-        static readonly int[] s_StateCounts = new int[6];
+        static readonly int[] s_StateCounts = new int[EnemyBrain.StateCount];
 
         void AppendEnemies(StringBuilder sb)
         {
@@ -160,7 +160,7 @@ namespace Untai.DebugTools
                 sb.Append(' ').Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(EnemyBrain.StateColor(st))).Append('>')
                   .Append(EnemyBrain.StateLabel(st)).Append("</color> ").Append(s_StateCounts[s]);
             }
-            sb.Append('\n');
+            sb.Append("  alert ").Append(EnemyBrain.TotalAlerts).Append('\n');
             if (all.Count > 0)
             {
                 var e0 = all[0];

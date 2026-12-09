@@ -25,6 +25,11 @@ namespace Untai.AI
         public float predictTime;
         /// <summary>Lama Penjaga memeriksa posisi terakhir pemain (memory) sebelum kembali.</summary>
         public float investigateTime;
+        /// <summary>Penjaga yang melihat pemain memanggil Penjaga lain di sekitarnya.</summary>
+        public bool groupAlert;
+        public float alertRange;
+        /// <summary>Penjaga yang dipanggil mengapit pemain dari sisi berlawanan, bukan sekadar memeriksa.</summary>
+        public bool flanks;
 
         /// <summary>Pengali skor "makan benang" Ngengat (makin berani makin tinggi).</summary>
         public float mothBravery;
@@ -47,6 +52,9 @@ namespace Untai.AI
             p.predictsPlayer = a >= 0.6f;
             p.predictTime = p.predictsPlayer ? Mathf.Lerp(0.2f, 0.5f, Mathf.InverseLerp(0.6f, 1f, a)) : 0f;
             p.investigateTime = Mathf.Lerp(1.2f, 4f, a);
+            p.groupAlert = a >= 0.4f;
+            p.alertRange = p.groupAlert ? Mathf.Lerp(8f, 16f, Mathf.InverseLerp(0.4f, 1f, a)) : 0f;
+            p.flanks = a >= 0.7f;
 
             p.mothBravery = Mathf.Lerp(0.55f, 1.1f, a);
             p.mothFear = Mathf.Lerp(1.2f, 0.35f, a);
@@ -65,6 +73,8 @@ namespace Untai.AI
               .Append("  dengar benang ").Append(hearsThread ? "YA (" + hearRange.ToString("0.0") + ")" : "tidak")
               .Append("  prediksi ").Append(predictsPlayer ? "YA (" + predictTime.ToString("0.00") + "s)" : "tidak")
               .Append("  investigasi ").Append(investigateTime.ToString("0.0")).Append("s\n");
+            sb.Append("  alert kelompok ").Append(groupAlert ? "YA (" + alertRange.ToString("0") + ")" : "tidak")
+              .Append("  mengapit ").Append(flanks ? "YA" : "tidak").Append('\n');
             sb.Append("  Ngengat: berani x").Append(mothBravery.ToString("0.00"))
               .Append("  takut x").Append(mothFear.ToString("0.00"))
               .Append("  incar ayunan ").Append(mothTargetsSwing ? "YA" : "tidak")
