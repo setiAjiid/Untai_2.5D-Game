@@ -72,6 +72,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Constraint penempatan musuh dan pickup (zona mendarat ayunan, Gunting hanya di chunk berjangkar,
   Ngengat hanya bila anggaran benang cukup, pickup di rute berisiko)
 - [x] Regenerasi seed sama di dua difficulty, ditampilkan berdampingan (F10)
+- [x] Kurva ketegangan (PCG lapis makro: bangun, istirahat, puncak sebelum goal) dan validasi anggaran benang
+  (BFS dan jarak checkpoint tahan satu gigitan Ngengat)
 - [ ] Companion Utility AI, aset visual, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -222,7 +224,7 @@ merah, hati yang hilang berkedip, dan karakter berkedip selama kebal. Pesan sing
 | F7 | Level berikutnya |
 | F8 | Reset DDA |
 | F9 | Lompat ke chunk berikutnya |
-| F10 | Bandingkan seed ini di difficulty mudah dan sulit (A/D geser, W/S zoom, 1/2 main versi itu, F10 tutup) |
+| F10 | Bandingkan seed ini di difficulty mudah dan sulit (A/D geser, W/S zoom, 1/2 main versi itu, G uji Gunting/Ngengat di pratinjau, F10 tutup) |
 
 ## Constraint Penempatan (PCG lapis mikro)
 
@@ -238,5 +240,25 @@ Aturan ada di `PCG/PlacementRules.cs` dan diterapkan `ChunkBuilder` setiap chunk
 `enemyMix` dan `mothCount` adalah parameter baru di `GameplayParameters` (default 0, ditulis DDA nanti).
 `EnemySpawnInfo.kind` memberi tahu modul AI jenis musuh yang harus dibuat. Penolakan constraint tampil di
 label chunk dan di panel F10.
+
+## Kurva Ketegangan (PCG lapis makro)
+
+`PCG/TensionCurve.cs` memberi target ketegangan untuk setiap chunk menurut posisinya di level:
+naik di awal (bangun), turun (istirahat), lalu naik sampai puncak tepat sebelum goal.
+
+- Ketegangan chunk berasal dari tingkatnya (mudah 0.15, sedang 0.5, sulit 0.85), +0.1 untuk chunk ayun wajib.
+- Bobot pemilihan chunk dikali kecocokan dengan target (Gaussian, minimal 0.15), sehingga bobot tingkat
+  dari DDA tetap menjadi batas: chunk berbobot 0 tidak pernah terpilih.
+- Fase istirahat mengurangi isi chunk: musuh berkurang satu (minimal 1) dan jebakan separuh.
+- `tensionCurve` (default 0.5, ditulis DDA) menggeser seluruh kurva turun (0, santai) atau naik (1, tegang).
+- Fase dan target tampil di label chunk; panel F10 menggambar target (garis kuning) dan chunk terpilih (batang).
+
+## Validasi Anggaran Benang
+
+Bila `mothCount` > 0, satu gigitan Ngengat (4 satuan jalur) disisihkan dari benang:
+
+- BFS memvalidasi chunk dengan sisa benang yang sudah dikurangi gigitan, termasuk jangkauan tali ayunan.
+- Chunk yang tidak muat dalam benang setelah gigitan ditolak.
+- Checkpoint dipasang lebih rapat agar jarak antar checkpoint tetap terjangkau setelah digigit.
 
 Alur sistem, keputusan desain per fase, dan skenario demo: [docs/DEV_LOG.md](docs/DEV_LOG.md).
