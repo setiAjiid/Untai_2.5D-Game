@@ -44,8 +44,15 @@ namespace Untai.Data
         public float mediumWeight = 0.6f;
         public float hardWeight = 0.2f;
 
+        [Tooltip("Geser kurva ketegangan level: 0 = santai, 0.5 = bentuk dasar, 1 = tegang.")]
+        [Range(0f, 1f)] public float tensionCurve = 0.5f;
+
         [Header("Game AI")]
         [Range(0f, 1f)] public float aggression = 0.4f;
+        [Tooltip("Rasio jenis musuh: peluang musuh platform menjadi Gunting (hanya di chunk berjangkar).")]
+        [Range(0f, 1f)] public float enemyMix = 0f;
+        [Tooltip("Jumlah Ngengat per chunk; batal bila sisa anggaran benang tidak cukup untuk satu gigitan.")]
+        [Range(0, 2)] public int mothCount = 0;
 
         // ---------- Turunan (dipakai validator dan AI) ----------
 
@@ -89,9 +96,9 @@ namespace Untai.Data
             pickupThreadBonus = o.pickupThreadBonus; pickupChanceEasy = o.pickupChanceEasy;
             pickupChanceMedium = o.pickupChanceMedium; pickupChanceHard = o.pickupChanceHard;
             maxGapWidth = o.maxGapWidth; trapDensity = o.trapDensity; enemyCount = o.enemyCount;
-            checkpointInterval = o.checkpointInterval;
+            checkpointInterval = o.checkpointInterval; tensionCurve = o.tensionCurve;
             easyWeight = o.easyWeight; mediumWeight = o.mediumWeight; hardWeight = o.hardWeight;
-            aggression = o.aggression;
+            aggression = o.aggression; enemyMix = o.enemyMix; mothCount = o.mothCount;
         }
 
         // ---------- Instans runtime ----------

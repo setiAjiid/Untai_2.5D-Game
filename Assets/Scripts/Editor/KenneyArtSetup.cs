@@ -108,7 +108,8 @@ namespace Untai.EditorTools
             foreach (var id in ids)
             {
                 var def = defs.Find(d => d.id == id);
-                ChunkBuilder.Build(def, x, root, 1f, 0, 0f, 7 + (int)x, spawns, out _, out _);
+                var settings = new ChunkSpawnSettings { trapDensity = 1f };
+                ChunkBuilder.Build(def, x, root, settings, 7 + (int)x, spawns, out _);
                 x += def.width;
             }
             ModelSkin.ApplyGoal(Goal.Create(new Vector3(x - 4f, 1.5f, 0f), root));

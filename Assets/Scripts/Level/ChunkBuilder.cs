@@ -7,18 +7,51 @@ using Untai.Thread;
 
 namespace Untai.Level
 {
-    /// <summary>Data spawn enemy hasil pembangunan chunk (posisi dan batas patroli platform).</summary>
+    /// <summary>Data spawn enemy hasil pembangunan chunk (posisi, batas patroli, jenis).</summary>
     public struct EnemySpawnInfo
     {
         public Vector3 position;
         public float minX;
         public float maxX;
+        public EnemyKind kind;
+        /// <summary>Jangkar terdekat (Gunting menunggu di sini); hanya berarti bila hasAnchor.</summary>
+        public Vector3 anchor;
+        public bool hasAnchor;
+    }
+
+    /// <summary>Isi chunk yang diminta (dari GameplayParameters dan anggaran benang LevelBuilder).</summary>
+    public struct ChunkSpawnSettings
+    {
+        public float trapDensity;
+        public int enemyCount;
+        public float pickupChance;
+        /// <summary>Peluang musuh platform menjadi Gunting (hanya di chunk berjangkar).</summary>
+        public float enemyMix;
+        public int mothCount;
+        /// <summary>Sisa benang di akhir chunk cukup untuk satu gigitan Ngengat.</summary>
+        public bool mothBudgetOk;
+    }
+
+    /// <summary>Ringkasan isi chunk yang terbangun, termasuk hasil constraint penempatan.</summary>
+    public struct ChunkBuildResult
+    {
+        public int trapCount;
+        public bool pickupPlaced;
+        /// <summary>Titik spawn yang ditolak karena tumpang tindih zona mendarat ayunan.</summary>
+        public int enemiesRejected;
+        /// <summary>Ngengat yang batal karena anggaran benang tidak cukup.</summary>
+        public int mothsBlocked;
+        /// <summary>Gunting yang diminta enemyMix tetapi chunk tidak punya jangkar.</summary>
+        public int scissorsBlocked;
+        public int scissors;
+        public int moths;
     }
 
     /// <summary>
     /// Membangun ChunkDefinition menjadi objek di dunia: platform, jangkar, jebakan, dan titik enemy
     /// diinstansiasi dari prefab PrefabLibrary (fallback primitif bila kosong). Skala dan posisi
-    /// tetap ditentukan data chunk. Jebakan, enemy, dan pickup benang dipilih acak ber-seed sesuai parameter.
+    /// tetap ditentukan data chunk. Jebakan, enemy, dan pickup benang dipilih acak ber-seed sesuai parameter,
+    /// lalu disaring constraint penempatan di PlacementRules.
     /// </summary>
     public static class ChunkBuilder
     {
@@ -28,10 +61,12 @@ namespace Untai.Level
 
         static readonly List<int> s_Indices = new List<int>(8);
 
-        public static Transform Build(ChunkDefinition def, float offsetX, Transform parent, float trapDensity,
-            int enemyCount, float pickupChance, int seed, List<EnemySpawnInfo> enemyOut, out int trapCount,
-            out bool pickupPlaced)
+        static readonly List<Vector2> s_Zones = new List<Vector2>(4);
+
+        public static Transform Build(ChunkDefinition def, float offsetX, Transform parent, ChunkSpawnSettings settings,
+            int seed, List<EnemySpawnInfo> enemyOut, out ChunkBuildResult result)
         {
+            result = default;
             Random.InitState(seed);
             var root = new GameObject("Chunk " + def.id).transform;
             root.SetParent(parent, false);
@@ -64,15 +99,16 @@ namespace Untai.Level
                 PullCrate.Create(new Vector3(offsetX + def.crateSpawns[i].x, def.crateSpawns[i].y, 0f), root);
 
             // Jebakan: setiap kandidat muncul dengan peluang trapDensity.
-            trapCount = 0;
             for (int i = 0; i < def.traps.Count; i++)
             {
-                if (Random.value >= trapDensity) continue;
+                if (Random.value >= settings.trapDensity) continue;
                 ModelSkin.ApplyTrap(Trap.Create(new Vector3(offsetX + def.traps[i].x, def.traps[i].y, 0f), root));
-                trapCount++;
+                result.trapCount++;
             }
 
-            // Enemy: acak urutan titik spawn (Fisher-Yates ber-seed) lalu ambil sebanyak enemyCount.
+            // Penjaga: acak urutan titik spawn (Fisher-Yates ber-seed), lalu ambil sebanyak enemyCount.
+            // Constraint: titik yang rentang patrolinya habis terpotong zona mendarat ayunan ditolak
+            // dan diganti titik berikutnya.
             s_Indices.Clear();
             for (int i = 0; i < def.enemySpawns.Count; i++) s_Indices.Add(i);
             for (int i = s_Indices.Count - 1; i > 0; i--)
@@ -80,67 +116,77 @@ namespace Untai.Level
                 int j = Random.Range(0, i + 1);
                 (s_Indices[i], s_Indices[j]) = (s_Indices[j], s_Indices[i]);
             }
-            int count = Mathf.Min(enemyCount, s_Indices.Count);
-            for (int k = 0; k < count; k++)
+            PlacementRules.LandingZones(def, s_Zones);
+            int firstEnemy = enemyOut.Count;
+            for (int k = 0; k < s_Indices.Count && enemyOut.Count - firstEnemy < settings.enemyCount; k++)
             {
                 var plat = def.platforms[def.enemySpawns[s_Indices[k]].platform];
-                float left = offsetX + plat.x, right = offsetX + plat.Right;
+                if (!PlacementRules.PatrolRange(plat, s_Zones, out float lo, out float hi))
+                {
+                    result.enemiesRejected++;
+                    continue;
+                }
                 enemyOut.Add(new EnemySpawnInfo
                 {
-                    position = new Vector3(Mathf.Lerp(left, right, 0.6f), plat.top + 1f, 0f),
-                    minX = left + 0.5f,
-                    maxX = right - 0.5f
+                    position = new Vector3(offsetX + Mathf.Lerp(lo, hi, 0.6f), plat.top + 1f, 0f),
+                    minX = offsetX + lo,
+                    maxX = offsetX + hi,
+                    kind = EnemyKind.Penjaga
                 });
             }
 
-            // Pickup benang: 0 atau 1 per chunk. Diundi paling akhir agar urutan acak jebakan/enemy
-            // tidak berubah (seed yang sama tetap menghasilkan level yang sama).
-            pickupPlaced = false;
-            if (pickupChance > 0f && Random.value < pickupChance && TryRiskySpot(def, out Vector2 spot))
+            // Pickup benang: 0 atau 1 per chunk, hanya di rute berisiko. Diundi setelah jebakan/enemy
+            // agar urutan acak keduanya tidak berubah (seed yang sama tetap menghasilkan level yang sama).
+            if (settings.pickupChance > 0f && Random.value < settings.pickupChance &&
+                PlacementRules.TryRiskySpot(def, out Vector2 spot))
             {
                 ThreadPickup.Create(new Vector3(offsetX + spot.x, spot.y, 0f), root);
-                pickupPlaced = true;
+                result.pickupPlaced = true;
+            }
+
+            // Jenis musuh diundi paling akhir. Gunting hanya di chunk berjangkar: musuh platform
+            // menjadi Gunting dengan peluang enemyMix dan menunggu di jangkar terdekat.
+            int platformEnemies = enemyOut.Count;
+            for (int i = firstEnemy; i < platformEnemies; i++)
+            {
+                if (settings.enemyMix <= 0f || Random.value >= settings.enemyMix) continue;
+                var e = enemyOut[i];
+                if (!PlacementRules.NearestAnchor(def, e.position.x - offsetX, out Vector2 an))
+                {
+                    result.scissorsBlocked++;
+                    continue;
+                }
+                e.kind = EnemyKind.Gunting;
+                e.anchor = new Vector3(offsetX + an.x, an.y, 0f);
+                e.hasAnchor = true;
+                enemyOut[i] = e;
+                result.scissors++;
+            }
+
+            // Ngengat: terbang di sekitar sarang, hanya bila sisa benang cukup untuk satu gigitan.
+            if (settings.mothCount > 0)
+            {
+                if (!settings.mothBudgetOk) result.mothsBlocked = settings.mothCount;
+                else
+                {
+                    for (int i = 0; i < settings.mothCount; i++)
+                    {
+                        Vector2 nest = PlacementRules.MothNest(def, i);
+                        bool hasAnchor = PlacementRules.NearestAnchor(def, nest.x, out Vector2 ma);
+                        enemyOut.Add(new EnemySpawnInfo
+                        {
+                            position = new Vector3(offsetX + nest.x, nest.y, 0f),
+                            minX = offsetX + 1f,
+                            maxX = offsetX + def.width - 1f,
+                            kind = EnemyKind.Ngengat,
+                            anchor = new Vector3(offsetX + ma.x, ma.y, 0f),
+                            hasAnchor = hasAnchor
+                        });
+                        result.moths++;
+                    }
+                }
             }
             return root;
-        }
-
-        /// <summary>
-        /// Titik pickup di rute berisiko (koordinat lokal chunk), bukan di jalur aman:
-        /// - Chunk berjangkar: dekat titik terendah busur ayunan di bawah jangkar.
-        /// - Chunk bercelah: di atas celah terlebar, setinggi puncak lompatan.
-        /// Chunk tanpa jangkar dan celah tidak mendapat pickup.
-        /// </summary>
-        static bool TryRiskySpot(ChunkDefinition def, out Vector2 spot)
-        {
-            spot = Vector2.zero;
-            if (def.anchors.Count > 0)
-            {
-                Vector2 a = def.anchors[Random.Range(0, def.anchors.Count)];
-                // Perkirakan panjang tali dari tepi platform terdekat di kiri jangkar.
-                float rope = 4.5f;
-                for (int i = def.platforms.Count - 1; i >= 0; i--)
-                {
-                    var pl = def.platforms[i];
-                    if (pl.Right > a.x + 0.5f) continue;
-                    rope = Vector2.Distance(a, new Vector2(pl.Right, pl.top + 1f));
-                    break;
-                }
-                spot = new Vector2(a.x, a.y - rope + 0.3f);
-                return true;
-            }
-
-            int best = -1;
-            float bestGap = 0.9f; // celah sangat kecil masih termasuk jalur aman
-            for (int i = 1; i < def.platforms.Count; i++)
-            {
-                float gap = def.platforms[i].x - def.platforms[i - 1].Right;
-                if (gap > bestGap) { bestGap = gap; best = i; }
-            }
-            if (best < 0) return false;
-            var left = def.platforms[best - 1];
-            var right = def.platforms[best];
-            spot = new Vector2((left.Right + right.x) * 0.5f, Mathf.Max(left.top, right.top) + 3f);
-            return true;
         }
     }
 }
