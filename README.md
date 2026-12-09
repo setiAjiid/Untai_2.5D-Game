@@ -86,6 +86,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Pickup** gulungan benang (bola wol merah muda ditusuk jarum)
 - [x] Model **Peti tarik** (kotak jahit berpanel) dengan panel kain yang menyala saat bisa dikait
 - [x] Model **Jebakan** (bantalan flanel merah ditancapi jarum tegak)
+- [x] Model **Goal** (gerbang tumpukan gulungan) dengan medali kancing emas yang berputar
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -495,6 +496,36 @@ Assets/Art/Level/Jebakan/Jebakan.fbx             hasil ekspor untuk Unity
   Trigger dan `Trap` tidak disentuh. Aman diulang setelah ekspor ulang.
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/jebakan_build.py -- <root proyek>`.
+
+## Model Goal (Gerbang Gulungan)
+
+Goal berupa gerbang dari dua tiang tumpukan gulungan benang (krem, hijau sage, oranye) di atas alas kayu,
+dengan palang kayu yang dililit benang oranye, untaian bendera flanel segitiga (koral, kuning, toska) di bawah
+palang, dan medali kancing emas besar berjahit silang di puncak. Medali berputar pelan seperti hadiah yang menunggu.
+Desain orisinal untuk Untai.
+
+```
+Art/Blender/Goal.blend                           sumber model (di luar Assets)
+Art/Blender/scripts/goal_build.py                skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/goal_preview.png             render preview (depan, medali berputar, serong)
+Assets/Art/Level/Goal/Goal.fbx                   hasil ekspor untuk Unity
+```
+
+- **Ukuran:** lebar 2,1 unit (palang), tinggi sekitar 3,3 sampai mata medali. Tiang berpusat di x ±0,8 seperti
+  primitif lama; celah antar tiang sekitar 1,2 dan palang mulai di y 2,55, jadi pemain setinggi 2 lewat dengan
+  leluasa. Kedalaman 0,5, jauh di dalam trigger 1,6 x 3 x 3. Sekitar 44 ribu segitiga.
+- **Pivot:** di tanah, di tengah gerbang, sama dengan root `Goal`. Label "GOAL" (TextMesh) tetap di y 3,8, di
+  atas medali.
+- **Struktur:** statis, tanpa armature. `Gate` (tiang, palang, bendera) diam. `Medal` berpivot di pusat medali
+  (y 2,98) dan kedua sisinya berhias, karena berputar.
+- **`GoalVisual`:** komponen di root prefab yang memutar `Medal` di sumbu Y lokal (`spinSpeed`) dan
+  menaikturunkannya sedikit (`bobHeight`, `bobSpeed`). Murni visual.
+- **Pemasangan:** jalankan menu **Untai > Setup Goal Model**. Menu ini mengatur impor FBX (statis, tanpa
+  animasi, `bakeAxisConversion`), membuang kubus `PostL`, `PostR`, dan `Top` dari `Goal.prefab`, memasang child
+  `Model`, lalu menambahkan `GoalVisual`. Trigger, label, dan `Goal` tidak disentuh. Aman diulang setelah
+  ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/goal_build.py -- <root proyek>`.
 
 ## Mekanik Benang
 
