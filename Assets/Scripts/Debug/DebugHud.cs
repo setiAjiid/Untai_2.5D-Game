@@ -212,6 +212,24 @@ namespace Untai.DebugTools
                 }
                 sb.Append('\n');
             }
+
+            // Gunting (FSM + perception + memory): gunting terdekat beserta alasan keputusannya.
+            var cutters = ScissorsBrain.All;
+            ScissorsBrain near = null;
+            float nearD = float.MaxValue;
+            for (int i = 0; i < cutters.Count; i++)
+            {
+                float d = Vector2.Distance(cutters[i].transform.position, pp);
+                if (d < nearD) { nearD = d; near = cutters[i]; }
+            }
+            sb.Append("  Gunting ").Append(cutters.Count).Append("  benang diputus ").Append(ScissorsBrain.TotalCuts).Append('\n');
+            if (near != null && nearD < 20f)
+            {
+                sb.Append("  G").Append(near.Id).Append(" <color=#")
+                  .Append(ColorUtility.ToHtmlStringRGB(ScissorsBrain.StateColor(near.State))).Append('>')
+                  .Append(ScissorsBrain.StateLabel(near.State)).Append("</color>  ingat ayunan ").Append(near.SwingsSeen)
+                  .Append("  <color=#cccccc>").Append(near.LastDecision).Append("</color>\n");
+            }
         }
 
         void AppendGameplay(StringBuilder sb)
