@@ -83,6 +83,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Ngengat** (pompom flanel bersayap kain) dengan sayap yang dikepakkan kode
 - [x] Model **Jangkar** (kancing kayu berjahit silang) dengan muka kancing yang menyala saat terjangkau
 - [x] Model **Checkpoint** (tiang gulungan) dengan lilitan benang yang berubah hijau dan berputar saat aktif
+- [x] Model **Pickup** gulungan benang (bola wol merah muda ditusuk jarum)
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -405,6 +406,35 @@ Assets/Art/Level/Checkpoint/Checkpoint.fbx       hasil ekspor untuk Unity
   Trigger dan `Checkpoint` tidak disentuh. Aman diulang setelah ekspor ulang.
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/checkpoint_build.py -- <root proyek>`.
+
+## Model Pickup Gulungan Benang (Bola Wol)
+
+Pickup berupa bola wol merah muda yang dililit helai-helai benang dari berbagai arah, ditusuk jarum jahit perak
+serong yang lubangnya berisi seutas benang oranye, dengan ekor benang yang menjuntai dan melingkar keriting.
+Bentuknya bulat dan detailnya tersebar ke semua sisi, jadi tetap menarik saat diputar kode. Desain orisinal
+untuk Untai.
+
+```
+Art/Blender/Pickup.blend                         sumber model (di luar Assets)
+Art/Blender/scripts/pickup_build.py              skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/pickup_preview.png           render preview (tiga sudut putar)
+Assets/Art/Thread/Pickup/Pickup.fbx              hasil ekspor untuk Unity
+```
+
+- **Ukuran:** bola sekitar 0,47 unit, 0,52 dengan helai terluar; jarum menonjol sampai 0,35 dari pusat dan ekor
+  benang sampai 0,32 di bawah pusat. Sekitar 35 ribu segitiga.
+- **Pivot dan skala:** pusat bola di origin, sama dengan pusat transform `ThreadPickup`. Root
+  `ThreadPickup.prefab` tetap berskala 0,45 dengan `SphereCollider` trigger, jadi child `Model` diberi skala
+  kebalikannya (1/0,45) agar tampil 1:1 dan collider tidak berubah.
+- **Struktur:** statis, tanpa armature. `Ball` (inti, lilitan, ekor) dan `Needle` (jarum dan benang oranye) di
+  bawah `Model`. Tidak ada bagian yang berganti warna; `ThreadPickup` tetap memutar pickup di sumbu Y dunia dan
+  membuatnya naik-turun.
+- **Pemasangan:** jalankan menu **Untai > Setup Pickup Model**. Menu ini mengatur impor FBX (statis, tanpa
+  animasi, `bakeAxisConversion`), membuang renderer bola dan child `Ring` dari `ThreadPickup.prefab`, lalu
+  memasang child `Model`. Collider trigger dan `ThreadPickup` tidak disentuh. Bila prefab belum ada, menu
+  menjalankan `PrefabBuilder.BuildAssets` dulu. Aman diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/pickup_build.py -- <root proyek>`.
 
 ## Mekanik Benang
 
