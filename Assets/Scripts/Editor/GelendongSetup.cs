@@ -230,7 +230,7 @@ namespace Untai.EditorTools
                 var model = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset, root.transform);
                 model.name = ModelChildName;
                 model.transform.localPosition = ModelLocalPosition;
-                model.transform.localRotation = Quaternion.Euler(0f, 120f, 0f);
+                model.transform.localRotation = Quaternion.Euler(0f, -60f, 0f); // menghadap kanan, serong ke kamera
                 model.transform.localScale = Vector3.one;
 
                 var animator = model.GetComponent<Animator>();

@@ -37,7 +37,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8950398629022569714}
+  - {fileID: 1500721810102646871}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!136 &7684670542126922451
@@ -190,14 +190,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a659cfa3eb2094a42acedf05fd585ddf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untai.Player.PlayerAnimator
-  animator: {fileID: 3086682036303646344}
-  model: {fileID: 8950398629022569714}
+  animator: {fileID: 4770312958127677997}
+  model: {fileID: 1500721810102646871}
   yawTowardCamera: 30
   modelYawOffset: 0
   turnSpeed: 900
   runSpeedForNormalTempo: 5
   groundedGrace: 0.08
---- !u!1001 &8916156791779619609
+--- !u!1001 &1394176300933193660
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -219,7 +219,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ea994e0869c52ae4695e1bc2e41418b2, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.49999997
+      value: 0.8660254
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ea994e0869c52ae4695e1bc2e41418b2, type: 3}
       propertyPath: m_LocalRotation.x
@@ -227,7 +227,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ea994e0869c52ae4695e1bc2e41418b2, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.86602545
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ea994e0869c52ae4695e1bc2e41418b2, type: 3}
       propertyPath: m_LocalRotation.z
@@ -266,13 +266,13 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ea994e0869c52ae4695e1bc2e41418b2, type: 3}
---- !u!95 &3086682036303646344 stripped
-Animator:
-  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: ea994e0869c52ae4695e1bc2e41418b2, type: 3}
-  m_PrefabInstance: {fileID: 8916156791779619609}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &8950398629022569714 stripped
+--- !u!4 &1500721810102646871 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: ea994e0869c52ae4695e1bc2e41418b2, type: 3}
-  m_PrefabInstance: {fileID: 8916156791779619609}
+  m_PrefabInstance: {fileID: 1394176300933193660}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &4770312958127677997 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: ea994e0869c52ae4695e1bc2e41418b2, type: 3}
+  m_PrefabInstance: {fileID: 1394176300933193660}
   m_PrefabAsset: {fileID: 0}
