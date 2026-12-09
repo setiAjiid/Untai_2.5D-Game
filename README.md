@@ -85,6 +85,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Checkpoint** (tiang gulungan) dengan lilitan benang yang berubah hijau dan berputar saat aktif
 - [x] Model **Pickup** gulungan benang (bola wol merah muda ditusuk jarum)
 - [x] Model **Peti tarik** (kotak jahit berpanel) dengan panel kain yang menyala saat bisa dikait
+- [x] Model **Jebakan** (bantalan flanel merah ditancapi jarum tegak)
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -469,6 +470,31 @@ Assets/Art/Level/Peti/Peti.fbx                   hasil ekspor untuk Unity
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/peti_build.py -- <root proyek>`.
   Skrip menolak model yang sisi atasnya tidak tepat di +0,6.
+
+## Model Jebakan (Bantalan Jarum)
+
+Jebakan berupa bantalan flanel merah memanjang di atas papan kayu, ditancapi 20 jarum jahit perak yang ujung
+tajamnya menghadap ke atas dalam baris berselang-seling, beberapa masih berbenang oranye. Sisi bantalan berjahit
+zig-zag krem dengan dua jahitan silang besar di depan sebagai tanda bahaya. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Jebakan.blend                        sumber model (di luar Assets)
+Art/Blender/scripts/jebakan_build.py             skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/jebakan_preview.png          render preview (depan, samping, serong)
+Assets/Art/Level/Jebakan/Jebakan.fbx             hasil ekspor untuk Unity
+```
+
+- **Ukuran:** papan 1,0 x 1,8 (x dan kedalaman z), bantalan setinggi 0,17, ujung jarum tertinggi 0,58. Muat di
+  trigger 1,1 x 0,6 x 2 (center y 0,3); skrip build menolak model yang keluar dari kotak itu. Jarum berselang-seling
+  sehingga dari kamera samping terlihat sebagai deretan duri yang rapat. Sekitar 6 ribu segitiga.
+- **Pivot:** di tanah, di tengah papan, sama dengan root `Trap`.
+- **Struktur:** statis, tanpa armature. `Base` (papan, bantalan, jahitan) dan `Needles` (jarum dan benang) di
+  bawah `Model`. Tidak ada bagian yang berganti warna.
+- **Pemasangan:** jalankan menu **Untai > Setup Jebakan Model**. Menu ini mengatur impor FBX (statis, tanpa
+  animasi, `bakeAxisConversion`), membuang ketiga kubus `Spike` dari `Trap.prefab`, lalu memasang child `Model`.
+  Trigger dan `Trap` tidak disentuh. Aman diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/jebakan_build.py -- <root proyek>`.
 
 ## Mekanik Benang
 
