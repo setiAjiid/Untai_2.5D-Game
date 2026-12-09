@@ -81,6 +81,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Penjaga** (bantal jarum ber-rig) dengan animasi Walk, Run, Look, AttackWindup, AttackLunge, Retreat
 - [x] Model **Gunting** (gunting jahit berwajah kancing) dengan bilah yang dibuka-tutup kode
 - [x] Model **Ngengat** (pompom flanel bersayap kain) dengan sayap yang dikepakkan kode
+- [x] Model **Jangkar** (kancing kayu berjahit silang) dengan muka kancing yang menyala saat terjangkau
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -327,6 +328,44 @@ Assets/Prefabs/Characters/Moth.prefab            dibuat oleh menu setup
   `MothBrain.Create` mengambil referensi dari sini.
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/ngengat_build.py -- <root proyek>`.
+  Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
+  Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
+
+## Model Jangkar (Kancing Kait)
+
+Jangkar berupa kancing kayu besar berlubang empat yang menghadap kamera, dijahit silang benang oranye di
+tengahnya, dengan jahitan jelujur di bibir kayu dan cincin kuningan kecil di tepi atas sebagai "mata" kait.
+Benang pemain terkait tepat di silang jahitan, jadi terbaca seperti benang yang dimasukkan ke lubang kancing.
+Desain orisinal untuk Untai.
+
+```
+Art/Blender/Jangkar.blend                        sumber model (di luar Assets)
+Art/Blender/scripts/jangkar_build.py             skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/scripts/untai_common.py              helper bersama skrip model statis (bmesh, preview, ekspor)
+Art/Blender/preview/jangkar_preview.png          render preview (idle, terjangkau, serong)
+Assets/Art/Thread/Jangkar/Jangkar.fbx            hasil ekspor untuk Unity
+```
+
+- **Ukuran:** diameter 0,70 unit (0,79 dengan cincin kait di atas), tebal 0,16. Sedikit lebih besar dari bola
+  primitif lama (0,6) supaya mudah dibidik. Sekitar 7,8 ribu segitiga.
+- **Pivot dan skala:** pusat kancing di origin, sama dengan pusat transform `Anchor`, jadi titik kait benang,
+  jangkauan, dan posisi patroli Gunting (1,1 unit di atas) tidak berubah. Root `Anchor.prefab` tetap berskala
+  0,6, jadi child `Model` diberi skala kebalikannya (1/0,6) agar tampil 1:1. Jangkar tidak punya collider.
+- **Struktur:** statis, tanpa armature. `Face` (muka kancing) dan `Rim` (bibir kayu, lubang, jahitan, cincin
+  kuningan) adalah objek terpisah di bawah `Model`.
+- **Warna terjangkau:** renderer `Face` hanya berisi muka kancing (satu slot material) dan menjadi
+  `Anchor.targetRenderer`, jadi `idleMaterial` (biru muda) dan `highlightMaterial` (kuning) mewarnai muka
+  kancing. Bibir kayu dan benang tetap netral.
+- **Pemasangan:** jalankan menu **Untai > Setup Jangkar Model**. Menu ini:
+  - mengatur impor FBX (statis, tanpa animasi, `bakeAxisConversion`);
+  - membuang renderer bola dari root `Anchor.prefab` (dibuang, bukan dimatikan) dan memasang child `Model`
+    (tanpa rotasi; FBX sudah menghadap kamera);
+  - mengarahkan `targetRenderer` ke `Face` dan memasang `idleMaterial` di sana.
+
+  Bila `Anchor.prefab` belum ada, menu menjalankan `PrefabBuilder.BuildAssets` dulu. Aman diulang setelah
+  ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/jangkar_build.py -- <root proyek>`.
   Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
   Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
 
