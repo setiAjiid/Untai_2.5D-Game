@@ -293,7 +293,7 @@ merah, hati yang hilang berkedip, dan karakter berkedip selama kebal. Pesan sing
 | Shift / J dekat peti + tahan S | Kaitkan benang ke peti (menyala kuning), tahan S untuk menariknya; lepas Shift/J untuk melepas |
 | W/S | Gulung/ulur tali saat mengayun |
 | R | Respawn di checkpoint |
-| Esc | Kembali ke Title Screen |
+| Esc / Start (gamepad) | Menu pause: lanjutkan, ulang level, kembali ke Title, keluar game, plus daftar semua shortcut |
 
 ## Tombol Demo
 
