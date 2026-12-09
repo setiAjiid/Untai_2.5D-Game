@@ -82,6 +82,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Gunting** (gunting jahit berwajah kancing) dengan bilah yang dibuka-tutup kode
 - [x] Model **Ngengat** (pompom flanel bersayap kain) dengan sayap yang dikepakkan kode
 - [x] Model **Jangkar** (kancing kayu berjahit silang) dengan muka kancing yang menyala saat terjangkau
+- [x] Model **Checkpoint** (tiang gulungan) dengan lilitan benang yang berubah hijau dan berputar saat aktif
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -368,6 +369,42 @@ Assets/Art/Thread/Jangkar/Jangkar.fbx            hasil ekspor untuk Unity
   `blender --background --factory-startup --python Art/Blender/scripts/jangkar_build.py -- <root proyek>`.
   Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
   Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
+
+## Model Checkpoint (Tiang Gulungan)
+
+Checkpoint berupa tiang kayu bubut di atas alas bundar berlapis flanel hijau berjahit jelujur. Di puncaknya
+gulungan benang besar berdiri tegak di pin kuningan, seperti pin gulungan mesin jahit, dengan dua piringan kayu
+bertakik. Di ketinggian 1 unit ada pasak kayu yang menjorok ke kamera, dililit ujung benang oranye yang turun dari
+gulungan: di sinilah simpul benang pemain (`ThreadKnot`) tertambat. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Checkpoint.blend                     sumber model (di luar Assets)
+Art/Blender/scripts/checkpoint_build.py          skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/checkpoint_preview.png       render preview (idle, aktif, serong)
+Assets/Art/Level/Checkpoint/Checkpoint.fbx       hasil ekspor untuk Unity
+```
+
+- **Ukuran:** tinggi 1,96 unit (gulungan di y 1,42 sampai 1,78, pusat y 1,6 seperti primitif lama), alas
+  selebar 0,84, piringan selebar 0,72. Pasak menjorok sampai z -0,57. Semua di dalam trigger 1,2 x 2,5 x 3.
+  Sekitar 23 ribu segitiga.
+- **Pivot:** di tanah, di tengah tiang. Pasak tambat tepat di y 1 (`Checkpoint.tetherHeight`), dan ujungnya
+  berada di dalam simpul benang yang digambar di z -0,6 (`ThreadRenderer.LineZ`).
+- **Struktur:** statis, tanpa armature. `Base` (alas, tiang, pin, pasak, ujung benang) diam. `Reel` (dua
+  piringan) berpivot di pusat gulungan dengan sumbu putar Y lokal, dan `Spool` (lilitan benang) adalah anaknya.
+- **Warna aktif:** renderer `Spool` hanya berisi lilitan benang (satu slot material) dan menjadi
+  `Checkpoint.spool`, jadi `idleMaterial` (abu) dan `activeMaterial` (hijau) mewarnai seluruh lilitan. Helai
+  lilitan silang membuat putaran gulungan terlihat.
+- **`CheckpointVisual`:** komponen di root prefab yang memutar `Reel` saat checkpoint aktif: cepat sesaat
+  setelah disentuh (`burstSpeed`), lalu melambat ke putaran pelan (`activeSpeed`). Murni visual.
+- **Pemasangan:** jalankan menu **Untai > Setup Checkpoint Model**. Menu ini:
+  - mengatur impor FBX (statis, tanpa animasi, `bakeAxisConversion`);
+  - membuang child primitif `Pole` dan `Spool` dari `Checkpoint.prefab` dan memasang child `Model`;
+  - mengarahkan `spool` ke renderer `Spool` dan memasang `idleMaterial` di sana;
+  - menambahkan `CheckpointVisual`.
+
+  Trigger dan `Checkpoint` tidak disentuh. Aman diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/checkpoint_build.py -- <root proyek>`.
 
 ## Mekanik Benang
 
