@@ -25,6 +25,11 @@ namespace Untai.Level
         public bool hasPickup;
         public string note;
         public string paramSummary;
+        /// <summary>Hasil constraint penempatan (zona mendarat, Gunting, anggaran Ngengat).</summary>
+        public ChunkBuildResult build;
+        /// <summary>Sisa benang (satuan jalur) di akhir chunk, dipakai constraint Ngengat.</summary>
+        public float threadLeftAtEnd;
+        public string constraintNote = "";
     }
 
     /// <summary>
@@ -33,6 +38,8 @@ namespace Untai.Level
     /// Checkpoint dipasang tiap checkpointInterval chunk, dan dipaksa lebih rapat bila
     /// panjang benang dari checkpoint terakhir tidak cukup untuk mencapai checkpoint berikutnya.
     /// Benang diukur sepanjang jalur, sehingga jarak horizontal dikali GameplayParameters.PathFactor.
+    /// Mode pratinjau (preview) membangun seluruh level sekaligus dengan parameter tetap, tanpa
+    /// pemain dan tanpa enemy hidup (hanya penanda), untuk perbandingan seed yang sama.
     /// </summary>
     public class LevelBuilder : MonoBehaviour
     {
@@ -44,6 +51,14 @@ namespace Untai.Level
 
         public PlayerMotor player;
         public ThreadController thread;
+
+        [Tooltip("Kosong = GameplayParameters.Active (hasil DDA). Diisi untuk pratinjau difficulty tetap.")]
+        public GameplayParameters parametersOverride;
+        [Tooltip("Pratinjau: tanpa pemain, enemy hanya penanda, zona mendarat ditampilkan.")]
+        public bool preview;
+        public string rootName = "GeneratedLevel";
+
+        GameplayParameters P => parametersOverride != null ? parametersOverride : GameplayParameters.Active;
 
         public int Seed { get; private set; }
         public int LevelNumber { get; private set; }
@@ -80,9 +95,22 @@ namespace Untai.Level
 
         void Awake()
         {
-            Instance = this;
+            // Pratinjau ditambahkan belakangan dan tidak boleh mengambil alih Instance level utama.
+            if (Instance == null) Instance = this;
             _library = ChunkLibrary.Load();
             _assembler = new ChunkAssembler(_library);
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        /// <summary>Bangun seluruh level sampai goal sekaligus (dipakai pratinjau).</summary>
+        public void BuildFull(int seed, int levelNumber)
+        {
+            BuildLevel(seed, levelNumber);
+            while (!_goalBuilt) GenerateNext();
         }
 
         public void BuildLevel(int seed, int levelNumber)
@@ -92,7 +120,7 @@ namespace Untai.Level
             if (_root != null) Destroy(_root.gameObject);
             LevelCleared?.Invoke();
             // Semua objek hasil PCG berada di bawah satu parent agar Hierarchy rapi.
-            _root = new GameObject("GeneratedLevel").transform;
+            _root = new GameObject(rootName).transform;
             Chunks.Clear();
             _seq.Length = 0;
             _cursorX = 0f;
@@ -100,7 +128,7 @@ namespace Untai.Level
             _prevDef = null;
             _distSinceCheckpoint = 0f;
             _chunksSinceCheckpoint = 0;
-            _checkpointThread = GameplayParameters.Active.threadLength;
+            _checkpointThread = P.threadLength;
             _goalBuilt = false;
             _firstCheckpoint = null;
 
@@ -120,7 +148,7 @@ namespace Untai.Level
 
         void Update()
         {
-            if (player == null || Chunks.Count == 0) return;
+            if (preview || player == null || Chunks.Count == 0) return;
             float x = player.transform.position.x;
             int idx = PlayerChunkIndex;
             while (idx + 1 < Chunks.Count && x >= Chunks[idx + 1].startX) idx++;
@@ -150,7 +178,7 @@ namespace Untai.Level
                 _goalBuilt = true;
                 return;
             }
-            var p = GameplayParameters.Active;
+            var p = P;
             var pick = _assembler.Pick(Seed, index, _prevDef, _prevExit, p, ValidateCandidate);
             // Jalankan ulang untuk chunk terpilih agar info BFS (node, panjang jalur) tercatat.
             if (!pick.fallback && _validator.Validate(_lastNode, pick.def, _cursorX, p, ThreadBudgetFor(pick.def, p)) == null)
@@ -162,7 +190,7 @@ namespace Untai.Level
         /// <summary>Validasi kandidat dengan BFS jangkauan dari platform terakhir chunk sebelumnya.</summary>
         string ValidateCandidate(ChunkDefinition c)
         {
-            var p = GameplayParameters.Active;
+            var p = P;
             return _validator.Validate(_lastNode, c, _cursorX, p, ThreadBudgetFor(c, p));
         }
 
@@ -182,7 +210,7 @@ namespace Untai.Level
 
         BuiltChunk Place(ChunkDefinition def, ChunkAssembler.PickResult pick, bool forceCheckpoint)
         {
-            var p = GameplayParameters.Active;
+            var p = P;
             int index = Chunks.Count;
             bool special = def.id == "S0" || def.id == "G0" || def.id == "T0";
 
@@ -202,18 +230,31 @@ namespace Untai.Level
                 _chunksSinceCheckpoint++;
             }
 
+            // Sisa benang di akhir chunk (dari checkpoint aktif) menentukan boleh tidaknya Ngengat.
+            float threadLeft = _checkpointThread - _distSinceCheckpoint * GameplayParameters.PathFactor;
+            var settings = special ? default : new ChunkSpawnSettings
+            {
+                trapDensity = p.trapDensity,
+                enemyCount = p.enemyCount,
+                pickupChance = p.PickupChance((int)def.tier),
+                enemyMix = p.enemyMix,
+                mothCount = p.mothCount,
+                mothBudgetOk = PlacementRules.MothAllowed(threadLeft)
+            };
+
             _spawnBuffer.Clear();
             int chunkSeed = ChunkAssembler.DeriveSeed(Seed, index, 999);
-            ChunkBuilder.Build(def, _cursorX, _root, special ? 0f : p.trapDensity, special ? 0 : p.enemyCount,
-                special ? 0f : p.PickupChance((int)def.tier), chunkSeed, _spawnBuffer, out int traps, out bool pickup);
+            ChunkBuilder.Build(def, _cursorX, _root, settings, chunkSeed, _spawnBuffer, out ChunkBuildResult built);
 
             var bc = new BuiltChunk
             {
                 index = index, def = def, startX = _cursorX, endX = _cursorX + def.width,
                 attempts = pick.attempts, fallback = pick.fallback, hasCheckpoint = needCheckpoint,
-                trapCount = traps, enemyCount = _spawnBuffer.Count, hasPickup = pickup, note = pick.note,
+                trapCount = built.trapCount, enemyCount = _spawnBuffer.Count, hasPickup = built.pickupPlaced,
+                note = pick.note, build = built, threadLeftAtEnd = threadLeft,
                 paramSummary = "gap<=" + p.maxGapWidth.ToString("0.0") + " trap " + p.trapDensity.ToString("0.00") +
-                               " enemy " + p.enemyCount + " aggr " + p.aggression.ToString("0.00")
+                               " enemy " + p.enemyCount + " aggr " + p.aggression.ToString("0.00"),
+                constraintNote = ConstraintNote(built)
             };
             Chunks.Add(bc);
             LastNote = "#" + index + " " + def.id + ": " + pick.note;
@@ -222,10 +263,12 @@ namespace Untai.Level
             _seq.Append(def.id);
             Sequence = _seq.ToString();
 
-            Prims.Label("#" + index + " " + def.id + " " + def.displayName + " [" + def.tier + "]\n" + bc.paramSummary,
+            Prims.Label("#" + index + " " + def.id + " " + def.displayName + " [" + def.tier + "]\n" + bc.paramSummary +
+                        (bc.constraintNote.Length > 0 ? "\n" + bc.constraintNote : ""),
                 new Vector3(bc.startX + def.width * 0.5f, 8f, 0f), _root, new Color(1f, 1f, 1f, 0.85f), 0.07f);
 
-            for (int i = 0; i < _spawnBuffer.Count; i++) EnemySpawnRequested?.Invoke(_spawnBuffer[i]);
+            if (preview) PreviewMarkers.Draw(def, _cursorX, _spawnBuffer, _root);
+            else for (int i = 0; i < _spawnBuffer.Count; i++) EnemySpawnRequested?.Invoke(_spawnBuffer[i]);
 
             var last = def.platforms[def.platforms.Count - 1];
             _lastNode = new ReachabilityValidator.Node(_cursorX + last.x, _cursorX + last.Right, last.top);
@@ -233,6 +276,16 @@ namespace Untai.Level
             _prevExit = def.exitHeight;
             _prevDef = special ? null : def;
             return bc;
+        }
+
+        /// <summary>Ringkasan constraint yang aktif di chunk ini (kosong bila tidak ada yang menolak).</summary>
+        static string ConstraintNote(ChunkBuildResult r)
+        {
+            string s = "";
+            if (r.enemiesRejected > 0) s += "tolak " + r.enemiesRejected + " (zona mendarat) ";
+            if (r.scissorsBlocked > 0) s += "Gunting batal " + r.scissorsBlocked + " (tanpa jangkar) ";
+            if (r.mothsBlocked > 0) s += "Ngengat batal " + r.mothsBlocked + " (benang kurang)";
+            return s.TrimEnd();
         }
 
         /// <summary>Indeks chunk berikutnya yang belum dibangun (untuk HUD).</summary>

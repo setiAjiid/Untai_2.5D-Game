@@ -46,6 +46,10 @@ namespace Untai.Data
 
         [Header("Game AI")]
         [Range(0f, 1f)] public float aggression = 0.4f;
+        [Tooltip("Rasio jenis musuh: peluang musuh platform menjadi Gunting (hanya di chunk berjangkar).")]
+        [Range(0f, 1f)] public float enemyMix = 0f;
+        [Tooltip("Jumlah Ngengat per chunk; batal bila sisa anggaran benang tidak cukup untuk satu gigitan.")]
+        [Range(0, 2)] public int mothCount = 0;
 
         // ---------- Turunan (dipakai validator dan AI) ----------
 
@@ -91,7 +95,7 @@ namespace Untai.Data
             maxGapWidth = o.maxGapWidth; trapDensity = o.trapDensity; enemyCount = o.enemyCount;
             checkpointInterval = o.checkpointInterval;
             easyWeight = o.easyWeight; mediumWeight = o.mediumWeight; hardWeight = o.hardWeight;
-            aggression = o.aggression;
+            aggression = o.aggression; enemyMix = o.enemyMix; mothCount = o.mothCount;
         }
 
         // ---------- Instans runtime ----------
