@@ -70,7 +70,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Benang sebagai alat wajib: anggaran ketat, chunk ayun wajib, tarik peti untuk pijakan, peringatan benang menipis
 - [x] HUD pemain (nyawa, bar benang, level dan seed) dengan umpan balik damage
 - [x] Title Screen ke Untai_Main (seed acak, seed tetap, atau seed dari kolom input), Esc kembali ke Title
-- [ ] Companion Utility AI, aset visual, audio, efek (belum, opsional)
+- [x] Aset visual dan audio dasar dari Kenney (CC0): model pemain, goal, jebakan, rumput platform, dekorasi, efek suara
+- [ ] Companion Utility AI, model musuh, musik latar, efek partikel (belum, opsional)
 
 ## Cara Menjalankan
 
@@ -150,6 +151,28 @@ Assets/Data/Resources/Untai/PrefabLibrary.asset   (referensi semua prefab + ukur
   `EnemyBrain.bodyRenderer` ke renderer model baru agar warna state tetap terlihat.
 - **Prefab baru:** buat prefab sendiri lalu seret ke slot di `PrefabLibrary`; slot yang terisi tidak diubah
   oleh menu builder.
+
+## Aset Visual dan Audio (Kenney, CC0)
+
+Aset ada di `Assets/ThirdParty/Kenney` (Platformer Kit, Interface Sounds, Impact Sounds, Music Jingles),
+semuanya berlisensi CC0 (file `License*.txt` ikut disertakan). Pemasangannya lewat
+`Assets/Data/Resources/Untai/ArtLibrary.asset`:
+
+| Slot | Aset | Dipasang oleh |
+|---|---|---|
+| Pemain | `character-oobi` (menghadap arah gerak, sedikit ke kamera) | `ModelSkin.ApplyPlayer` di `GameDirector` |
+| Goal | `flag` | `ModelSkin.ApplyGoal` di `LevelBuilder` |
+| Jebakan | `trap-spikes` | `ModelSkin.ApplyTrap` di `ChunkBuilder` |
+| Rumput platform | `block-grass-low` diregangkan selebar platform | `PlatformDecor` |
+| Dekorasi | pohon, bunga, rumput, jamur, batu (di belakang bidang main) | `PlatformDecor` |
+| Suara | lompat, mendarat, kait jangkar, pickup, checkpoint, damage, mati, goal | `AudioDirector` (dari `GameEvents`) |
+
+- Model hanya visual: collider, trigger, dan skrip objek primitif tetap dipakai, jadi gameplay tidak berubah.
+- Slot kosong = tampilan primitif lama. Klip dan model bisa diganti di Inspector `ArtLibrary`.
+- Menu **Untai > Setup Kenney Art** mengisi slot yang kosong; **Untai > Render Art Preview** merender
+  beberapa chunk ke `Logs/ArtPreview.png`.
+- Dekorasi memakai acakan terpisah dari PCG, jadi seed yang sama tetap menghasilkan level yang sama.
+- Musuh (Penjaga, Ngengat, Gunting) belum diberi model karena warnanya dipakai sebagai label state AI.
 
 ## Mekanik Benang
 
