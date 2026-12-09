@@ -7,7 +7,7 @@
 | `Assets/Scripts/Level` | `Untai.Level` | Checkpoint, kill zone, goal, pembangun level runtime |
 | `Assets/Scripts/PCG` | `Untai.PCG` | Data chunk, perakit chunk berbasis seed, validasi jangkauan |
 | `Assets/Scripts/DDA` | `Untai.DDA` | Pencatat performa, skor kesulitan, pemetaan parameter |
-| `Assets/Scripts/AI` | `Untai.AI` | FSM enemy |
+| `Assets/Scripts/AI` | `Untai.AI` | Brain enemy (HFSM, Utility AI, FSM), Line of Sight, grid A*, steering |
 | `Assets/Scripts/Debug` | `Untai.DebugTools` | HUD debug dan tombol demo |
 | `Assets/Scripts/CameraRig` | `Untai.CameraRig` | Kamera samping |
 | `Assets/Scripts/Core` | `Untai.Core` | Event global, input, game loop, utilitas primitif |
