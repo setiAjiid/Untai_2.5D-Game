@@ -84,6 +84,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Jangkar** (kancing kayu berjahit silang) dengan muka kancing yang menyala saat terjangkau
 - [x] Model **Checkpoint** (tiang gulungan) dengan lilitan benang yang berubah hijau dan berputar saat aktif
 - [x] Model **Pickup** gulungan benang (bola wol merah muda ditusuk jarum)
+- [x] Model **Peti tarik** (kotak jahit berpanel) dengan panel kain yang menyala saat bisa dikait
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -435,6 +436,39 @@ Assets/Art/Thread/Pickup/Pickup.fbx              hasil ekspor untuk Unity
   menjalankan `PrefabBuilder.BuildAssets` dulu. Aman diulang setelah ekspor ulang.
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/pickup_build.py -- <root proyek>`.
+
+## Model Peti Tarik (Kotak Jahit Berpanel)
+
+Peti tarik berupa kotak jahit berangka kayu walnut dengan panel kain berlapis (quilting 3 x 3) di keempat sisi,
+jahitan silang oranye di titik temu alur, sudut kuningan, tutup papan datar, dan label kain. Di tengah depan ada
+cincin tarik kuningan: di situlah benang pemain dikait saat menarik peti. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Peti.blend                           sumber model (di luar Assets)
+Art/Blender/scripts/peti_build.py                skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/peti_preview.png             render preview (idle, bisa dikait, serong)
+Assets/Art/Level/Peti/Peti.fbx                   hasil ekspor untuk Unity
+```
+
+- **Ukuran:** tepat kubus 1,2 (`PullCrate.DefaultSize`), sudut kuningan dan kaki menonjol paling jauh 0,005.
+  Sisi atas adalah tutup papan datar tepat di +0,6 dari pusat (1,2 dari dasar), jadi pemain bisa berdiri di
+  atasnya. Hanya cincin tarik yang menonjol 0,04 ke arah kamera; kiri-kanan (arah tarikan) rata.
+  Sekitar 18 ribu segitiga.
+- **Pivot dan skala:** pivot di tengah kubus. Root `PullCrate.prefab` tetap berskala 1,2 dengan `BoxCollider`
+  1 dan `Rigidbody` kinematic, jadi child `Model` diberi skala kebalikannya (1/1,2). Collider tidak berubah.
+- **Struktur:** statis, tanpa armature. `Panels` (panel kain keempat sisi) dan `Frame` (rangka, tutup,
+  kuningan, cincin, label, jahitan) di bawah `Model`.
+- **Warna bisa dikait:** renderer `Panels` hanya berisi panel kain (satu slot material) dan menjadi
+  `PullCrate.targetRenderer`, jadi `idleMaterial` (cokelat) dan `highlightMaterial` (kuning) mewarnai keempat
+  panel. Rangka kayu gelap tetap netral sehingga kontras.
+- **Pemasangan:** jalankan menu **Untai > Setup Peti Model**. Menu ini mengatur impor FBX (statis, tanpa animasi,
+  `bakeAxisConversion`), membuang renderer kubus dari root `PullCrate.prefab`, memasang child `Model`, lalu
+  mengarahkan `targetRenderer` ke `Panels` dan memasang `idleMaterial` di sana. Collider, `Rigidbody`, dan
+  `PullCrate` tidak disentuh. Bila prefab belum ada, menu menjalankan `PrefabBuilder.BuildAssets` dulu. Aman
+  diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/peti_build.py -- <root proyek>`.
+  Skrip menolak model yang sisi atasnya tidak tepat di +0,6.
 
 ## Mekanik Benang
 
