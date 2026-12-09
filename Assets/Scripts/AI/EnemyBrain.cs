@@ -2,15 +2,22 @@ using System.Collections.Generic;
 using UnityEngine;
 using Untai.Core;
 using Untai.Player;
+using Untai.Thread;
 
 namespace Untai.AI
 {
-    public enum EnemyState { Patrol, Chase, Attack, Return }
+    public enum EnemyState { Patrol, Investigate, Chase, Attack, Retreat, Return }
 
     /// <summary>
-    /// Enemy dengan finite state machine: Patrol -> Chase -> Attack -> (Chase | Return) -> Patrol.
+    /// Penjaga: enemy dengan hierarchical FSM.
+    ///   Tenang  : Patrol, Return
+    ///   Waspada : Investigate (memeriksa posisi terakhir pemain dari memory)
+    ///   Tempur  : Chase, Attack, Retreat
+    /// Perception: penglihatan depan (jauh) dan belakang (pendek), serta "pendengaran" getaran
+    /// benang saat pemain berayun atau benang tegang. Memory: posisi terakhir pemain terlihat.
+    /// Keputusan dipengaruhi AIProfile dari DDA: peluang mundur, prediksi arah pemain, dan
+    /// kemampuan mendengar benang berubah sesuai tingkat kesulitan.
     /// Gerakan dibatasi pada platform tempat enemy muncul (minX..maxX).
-    /// Warna tubuh dan label di atas kepala menunjukkan state aktif.
     /// </summary>
     public class EnemyBrain : MonoBehaviour
     {
@@ -24,6 +31,8 @@ namespace Untai.AI
         [Header("Perilaku")]
         public float patrolSpeed = 1.5f;
         public float detectRange = 5f;
+        [Tooltip("Jarak pandang ke belakang sebagai rasio dari detectRange.")]
+        public float rearSightFactor = 0.4f;
         public float chaseSpeed = 3f;
         public float attackRange = 1.6f;
         public float attackWindup = 0.5f;
@@ -31,11 +40,18 @@ namespace Untai.AI
         public float lungeDistance = 2.2f;
         public float lungeDuration = 0.2f;
         public float loseSightTime = 1.0f;
+        public float retreatTime = 1.2f;
 
         public int Id { get; private set; }
         public EnemyState State { get; private set; } = EnemyState.Patrol;
         public float StateTime => Time.time - _stateEnter;
         public PlayerHealth Target { get; set; }
+        /// <summary>Alasan keputusan terakhir (untuk HUD dan video demo).</summary>
+        public string LastDecision { get; private set; } = "mulai patroli";
+        /// <summary>Profil perilaku yang sedang dipakai (diturunkan dari agresivitas DDA).</summary>
+        public AIProfile Profile { get; private set; }
+        /// <summary>Posisi X terakhir pemain yang diketahui (memory).</summary>
+        public float LastKnownX { get; private set; }
 
         [Header("Tampilan (diisi prefab)")]
         [Tooltip("Renderer tubuh yang berganti material sesuai state.")]
@@ -46,12 +62,18 @@ namespace Untai.AI
         public Material chaseMaterial;
         public Material attackMaterial;
         public Material returnMaterial;
+        [Tooltip("Opsional; kosong = warna bawaan.")]
+        public Material investigateMaterial;
+        [Tooltip("Opsional; kosong = warna bawaan.")]
+        public Material retreatMaterial;
         [Tooltip("Selisih tinggi pivot terhadap titik spawn (titik spawn = permukaan platform + 1).")]
         public float heightOffset = -0.2f;
 
         static readonly Color PatrolColor = new Color(0.35f, 0.8f, 0.4f);
+        static readonly Color InvestigateColor = new Color(0.95f, 0.9f, 0.3f);
         static readonly Color ChaseColor = new Color(1f, 0.6f, 0.15f);
         static readonly Color AttackColor = new Color(1f, 0.15f, 0.15f);
+        static readonly Color RetreatColor = new Color(0.7f, 0.4f, 1f);
         static readonly Color ReturnColor = new Color(0.35f, 0.55f, 1f);
 
         float _homeX;
@@ -59,11 +81,18 @@ namespace Untai.AI
         float _dir = 1f;
         float _stateEnter;
         float _cooldownUntil;
-        float _lastSeen;
+        float _lastSeen = -100f;
         bool _lunging;
         bool _hitThisAttack;
         float _lungeStartX;
         bool _flashOn;
+        float _nextLook;
+        System.Random _rng;
+
+        PlayerHealth _cachedTarget;
+        PlayerMotor _targetMotor;
+        ThreadController _targetThread;
+        ThreadSwing _targetSwing;
 
         /// <summary>Buat enemy dari prefab PrefabLibrary, atau primitif bila prefab kosong.</summary>
         public static EnemyBrain Create(Vector3 position, float minX, float maxX, PlayerHealth target, Transform parent)
@@ -79,8 +108,9 @@ namespace Untai.AI
             e._homeX = Mathf.Clamp(position.x, e.minX, e.maxX);
             e._y = position.y + e.heightOffset;
             e.Id = ++s_NextId;
+            e._rng = new System.Random(e.Id * 7919 + Mathf.RoundToInt(position.x * 10f));
             e.ApplyAggression(Data.GameplayParameters.Active.aggression);
-            e.EnterState(EnemyState.Patrol);
+            e.EnterState(EnemyState.Patrol, "mulai patroli");
             return e;
         }
 
@@ -103,18 +133,20 @@ namespace Untai.AI
 
         /// <summary>
         /// Terjemahkan agresivitas (dari DDA lewat GameplayParameters) ke perilaku:
-        /// jarak deteksi makin jauh, kejaran makin cepat, ancang-ancang dan jeda serangan makin singkat.
+        /// angka (deteksi, kecepatan, jeda serangan) dan keputusan (mundur, dengar benang, prediksi).
         /// </summary>
         public void ApplyAggression(float a)
         {
             a = Mathf.Clamp01(a);
             Aggression = a;
+            Profile = AIProfile.From(a);
             detectRange = Mathf.Lerp(3f, 9f, a);
             chaseSpeed = Mathf.Lerp(1.8f, 5.5f, a);
             attackCooldown = Mathf.Lerp(2.4f, 0.6f, a);
             attackWindup = Mathf.Lerp(0.75f, 0.3f, a);
             patrolSpeed = Mathf.Lerp(1.0f, 2.2f, a);
             loseSightTime = Mathf.Lerp(0.6f, 2.5f, a);
+            retreatTime = Mathf.Lerp(1.6f, 0.6f, a);
         }
 
         void OnEnable()
@@ -140,18 +172,14 @@ namespace Untai.AI
             s_NextId = 0;
         }
 
-        void EnterState(EnemyState s)
+        void EnterState(EnemyState s, string reason)
         {
             State = s;
+            LastDecision = reason;
             _stateEnter = Time.time;
             _lunging = false;
             _hitThisAttack = false;
-            if (bodyRenderer != null)
-            {
-                Material m = s == EnemyState.Patrol ? patrolMaterial : s == EnemyState.Chase ? chaseMaterial
-                    : s == EnemyState.Attack ? attackMaterial : returnMaterial;
-                bodyRenderer.sharedMaterial = Prims.MatOr(m, StateColor(s));
-            }
+            if (bodyRenderer != null) bodyRenderer.sharedMaterial = Prims.MatOr(StateMaterial(s), StateColor(s));
             _flashOn = false;
             if (stateLabel != null)
             {
@@ -160,32 +188,108 @@ namespace Untai.AI
             }
         }
 
+        Material StateMaterial(EnemyState s)
+        {
+            switch (s)
+            {
+                case EnemyState.Patrol: return patrolMaterial;
+                case EnemyState.Investigate: return investigateMaterial;
+                case EnemyState.Chase: return chaseMaterial;
+                case EnemyState.Attack: return attackMaterial;
+                case EnemyState.Retreat: return retreatMaterial;
+                default: return returnMaterial;
+            }
+        }
+
         public static string StateLabel(EnemyState s)
         {
             switch (s)
             {
                 case EnemyState.Patrol: return "PATROL";
+                case EnemyState.Investigate: return "INVESTIGATE";
                 case EnemyState.Chase: return "CHASE";
                 case EnemyState.Attack: return "ATTACK";
+                case EnemyState.Retreat: return "RETREAT";
                 default: return "RETURN";
             }
         }
 
-        /// <summary>Pemain terlihat jika dalam jarak deteksi, setinggi platform, dan berada di area platform.</summary>
+        public static Color StateColor(EnemyState s)
+        {
+            switch (s)
+            {
+                case EnemyState.Patrol: return PatrolColor;
+                case EnemyState.Investigate: return InvestigateColor;
+                case EnemyState.Chase: return ChaseColor;
+                case EnemyState.Attack: return AttackColor;
+                case EnemyState.Retreat: return RetreatColor;
+                default: return ReturnColor;
+            }
+        }
+
+        // ---------- Perception ----------
+
+        void CacheTarget()
+        {
+            if (Target == _cachedTarget) return;
+            _cachedTarget = Target;
+            _targetMotor = Target != null ? Target.GetComponent<PlayerMotor>() : null;
+            _targetThread = Target != null ? Target.GetComponent<ThreadController>() : null;
+            _targetSwing = Target != null ? Target.GetComponent<ThreadSwing>() : null;
+        }
+
+        /// <summary>
+        /// Penglihatan: jauh ke arah hadap, pendek ke belakang, setinggi platform, dan pemain
+        /// berada di area platform.
+        /// </summary>
         bool CanSeeTarget()
         {
             if (Target == null) return false;
             Vector3 p = Target.transform.position;
             float dx = p.x - transform.position.x;
             float dy = p.y - transform.position.y;
-            return Mathf.Abs(dx) <= detectRange && Mathf.Abs(dy) <= 2.5f && p.x >= minX - 1.5f && p.x <= maxX + 1.5f;
+            if (Mathf.Abs(dy) > 2.5f || p.x < minX - 1.5f || p.x > maxX + 1.5f) return false;
+            bool inFront = dx * _dir >= 0f;
+            float range = inFront ? detectRange : detectRange * rearSightFactor;
+            return Mathf.Abs(dx) <= range;
         }
+
+        /// <summary>
+        /// Pendengaran (hanya bila profil DDA mengizinkan): benang yang dipakai berayun atau
+        /// tegang bergetar dan terdengar dari jarak hearRange, tanpa perlu terlihat.
+        /// </summary>
+        bool CanHearThread()
+        {
+            if (!Profile.hearsThread || Target == null) return false;
+            bool vibrating = (_targetSwing != null && _targetSwing.IsSwinging) || (_targetThread != null && _targetThread.IsTaut);
+            if (!vibrating) return false;
+            Vector3 p = Target.transform.position;
+            if (p.x < minX - 3f || p.x > maxX + 3f) return false;
+            Vector2 d = p - transform.position;
+            return d.magnitude <= Profile.hearRange;
+        }
+
+        /// <summary>Posisi X pemain yang dikejar: posisi sekarang, atau prediksi pada difficulty tinggi.</summary>
+        float ChaseTargetX()
+        {
+            float tx = Target.transform.position.x;
+            if (Profile.predictsPlayer && _targetMotor != null && _targetMotor.Body != null)
+                tx += _targetMotor.Body.linearVelocity.x * Profile.predictTime;
+            return tx;
+        }
+
+        // ---------- Update / FSM ----------
 
         void Update()
         {
+            CacheTarget();
             float dt = Time.deltaTime;
             bool sees = CanSeeTarget();
-            if (sees) _lastSeen = Time.time;
+            if (sees)
+            {
+                _lastSeen = Time.time;
+                LastKnownX = Target.transform.position.x;
+            }
             float x = transform.position.x;
 
             switch (State)
@@ -195,18 +299,25 @@ namespace Untai.AI
                     x += _dir * patrolSpeed * dt;
                     if (x >= maxX) { x = maxX; _dir = -1f; }
                     else if (x <= minX) { x = minX; _dir = 1f; }
-                    if (sees) EnterState(EnemyState.Chase);
+                    if (sees) EnterState(EnemyState.Chase, "melihat pemain");
+                    else if (CanHearThread()) Investigate("mendengar getaran benang");
+                    break;
+
+                case EnemyState.Investigate:
+                    x = UpdateInvestigate(x, dt, sees);
                     break;
 
                 case EnemyState.Chase:
                 {
-                    float tx = Target.transform.position.x;
-                    _dir = Mathf.Sign(tx - x);
+                    if (Target == null) { EnterState(EnemyState.Return, "target hilang"); break; }
+                    float tx = ChaseTargetX();
+                    _dir = Mathf.Sign(Target.transform.position.x - x);
                     x = Mathf.MoveTowards(x, Mathf.Clamp(tx, minX, maxX), chaseSpeed * dt);
-                    if (sees && Mathf.Abs(tx - x) <= attackRange && Time.time >= _cooldownUntil)
-                        EnterState(EnemyState.Attack);
+                    float realDx = Mathf.Abs(Target.transform.position.x - x);
+                    if (sees && realDx <= attackRange && Time.time >= _cooldownUntil)
+                        EnterState(EnemyState.Attack, "pemain dalam jangkauan serang");
                     else if (!sees && Time.time - _lastSeen > loseSightTime)
-                        EnterState(EnemyState.Return);
+                        Investigate("kehilangan jejak, cek posisi terakhir");
                     break;
                 }
 
@@ -214,17 +325,84 @@ namespace Untai.AI
                     x = UpdateAttack(x);
                     break;
 
+                case EnemyState.Retreat:
+                    x = UpdateRetreat(x, dt, sees);
+                    break;
+
                 case EnemyState.Return:
                     _dir = Mathf.Sign(_homeX - x);
                     x = Mathf.MoveTowards(x, _homeX, patrolSpeed * 1.5f * dt);
-                    if (sees) EnterState(EnemyState.Chase);
-                    else if (Mathf.Abs(x - _homeX) < 0.05f) EnterState(EnemyState.Patrol);
+                    if (sees) EnterState(EnemyState.Chase, "melihat pemain saat kembali");
+                    else if (CanHearThread()) Investigate("mendengar getaran benang");
+                    else if (Mathf.Abs(x - _homeX) < 0.05f) EnterState(EnemyState.Patrol, "kembali patroli");
                     break;
             }
 
             UpdateWindupFlash();
             x = Mathf.Clamp(x, minX, maxX);
             transform.position = new Vector3(x, _y + (State == EnemyState.Attack && !_lunging ? 0.1f * Mathf.Sin(Time.time * 60f) : 0f), 0f);
+        }
+
+        void Investigate(string reason)
+        {
+            if (Target != null && State != EnemyState.Chase) LastKnownX = Target.transform.position.x;
+            _nextLook = 0f;
+            EnterState(EnemyState.Investigate, reason);
+        }
+
+        /// <summary>
+        /// Investigate (memory): berjalan ke posisi terakhir pemain, lalu menoleh kiri-kanan.
+        /// Lama pencarian mengikuti profil DDA (lebih gigih saat sulit).
+        /// </summary>
+        float UpdateInvestigate(float x, float dt, bool sees)
+        {
+            if (sees) { EnterState(EnemyState.Chase, "menemukan pemain"); return x; }
+            if (CanHearThread() && Target != null) LastKnownX = Target.transform.position.x; // ingatan diperbarui
+
+            float goal = Mathf.Clamp(LastKnownX, minX, maxX);
+            if (Mathf.Abs(goal - x) > 0.05f)
+            {
+                _dir = Mathf.Sign(goal - x);
+                x = Mathf.MoveTowards(x, goal, patrolSpeed * 1.4f * dt);
+            }
+            else if (Time.time >= _nextLook)
+            {
+                _dir = -_dir; // menoleh mencari pemain
+                _nextLook = Time.time + 0.6f;
+            }
+
+            if (StateTime > Profile.investigateTime) EnterState(EnemyState.Return, "tidak menemukan pemain");
+            return x;
+        }
+
+        /// <summary>
+        /// Retreat: menjauh dari pemain sesaat (perilaku defensif, dominan pada difficulty rendah).
+        /// Bila pemain memojokkan enemy dan serangan siap, enemy melawan.
+        /// </summary>
+        float UpdateRetreat(float x, float dt, bool sees)
+        {
+            if (Target != null)
+            {
+                float px = Target.transform.position.x;
+                float away = Mathf.Sign(x - px);
+                if (away == 0f) away = -_dir;
+                _dir = Mathf.Sign(px - x); // tetap menghadap pemain sambil mundur
+                x += away * chaseSpeed * 0.7f * dt;
+
+                bool cornered = (x <= minX + 0.05f || x >= maxX - 0.05f) && Mathf.Abs(px - x) <= attackRange;
+                if (cornered && sees && Time.time >= _cooldownUntil)
+                {
+                    EnterState(EnemyState.Attack, "terpojok, melawan");
+                    return x;
+                }
+            }
+
+            if (StateTime >= retreatTime)
+            {
+                if (sees && Time.time >= _cooldownUntil) EnterState(EnemyState.Chase, "selesai mundur, kejar lagi");
+                else EnterState(EnemyState.Return, "selesai mundur, kembali ke pos");
+            }
+            return x;
         }
 
         /// <summary>
@@ -240,28 +418,38 @@ namespace Untai.AI
             bodyRenderer.sharedMaterial = on ? Prims.Mat(Color.white) : Prims.MatOr(attackMaterial, AttackColor);
         }
 
-        public static Color StateColor(EnemyState s) =>
-            s == EnemyState.Patrol ? PatrolColor : s == EnemyState.Chase ? ChaseColor
-            : s == EnemyState.Attack ? AttackColor : ReturnColor;
-
-        // Gizmos: jarak deteksi (warna state), jarak serang, dan batas patroli platform.
+        // Gizmos: jarak lihat depan/belakang, jarak dengar, jarak serang, batas platform, dan memory.
         void OnDrawGizmos()
         {
             Vector3 p = transform.position;
             Gizmos.color = StateColor(State);
-            Gizmos.DrawWireSphere(p, detectRange);
+            Gizmos.DrawLine(p, p + Vector3.right * _dir * detectRange);
+            Gizmos.DrawLine(p, p - Vector3.right * _dir * detectRange * rearSightFactor);
+            if (Profile.hearsThread)
+            {
+                Gizmos.color = new Color(1f, 1f, 1f, 0.3f);
+                Gizmos.DrawWireSphere(p, Profile.hearRange);
+            }
             Gizmos.color = AttackColor;
             Gizmos.DrawWireSphere(p, attackRange);
             Gizmos.color = Color.white;
             Gizmos.DrawLine(new Vector3(minX, p.y - 0.9f, 0f), new Vector3(maxX, p.y - 0.9f, 0f));
             Gizmos.DrawLine(new Vector3(minX, p.y - 1.2f, 0f), new Vector3(minX, p.y - 0.6f, 0f));
             Gizmos.DrawLine(new Vector3(maxX, p.y - 1.2f, 0f), new Vector3(maxX, p.y - 0.6f, 0f));
+            if (State == EnemyState.Investigate)
+            {
+                Gizmos.color = InvestigateColor;
+                Gizmos.DrawWireCube(new Vector3(LastKnownX, p.y, 0f), Vector3.one * 0.4f);
+            }
 #if UNITY_EDITOR
-            UnityEditor.Handles.Label(p + Vector3.up * 1.8f, "E" + Id + " " + StateLabel(State));
+            UnityEditor.Handles.Label(p + Vector3.up * 1.8f, "E" + Id + " " + StateLabel(State) + "\n" + LastDecision);
 #endif
         }
 
-        /// <summary>Serangan: ancang-ancang (windup, bergetar merah) lalu menerjang searah pemain.</summary>
+        /// <summary>
+        /// Serangan: ancang-ancang (windup, bergetar merah) lalu menerjang searah pemain.
+        /// Setelah serangan, enemy memutuskan mundur atau terus menekan sesuai profil DDA.
+        /// </summary>
         float UpdateAttack(float x)
         {
             float t = StateTime;
@@ -290,9 +478,22 @@ namespace Untai.AI
             if (k >= 1f)
             {
                 _cooldownUntil = Time.time + attackCooldown;
-                EnterState(CanSeeTarget() ? EnemyState.Chase : EnemyState.Return);
+                DecideAfterAttack(x);
             }
             return x;
+        }
+
+        void DecideAfterAttack(float x)
+        {
+            float chance = Profile.retreatChance;
+            float roll = (float)_rng.NextDouble();
+            string pct = (chance * 100f).ToString("0");
+            if (roll < chance)
+                EnterState(EnemyState.Retreat, "mundur setelah menyerang (peluang " + pct + "%)");
+            else if (CanSeeTarget())
+                EnterState(EnemyState.Chase, "terus menekan (peluang mundur " + pct + "%)");
+            else
+                Investigate("serangan meleset, cek posisi terakhir");
         }
     }
 }
