@@ -19,7 +19,7 @@ Platformer 2.5D: model dan kamera 3D, gerak hanya di bidang X dan Y (sumbu Z dik
 Pemain membawa **benang** berpanjang terbatas yang terikat pada checkpoint terakhir dan terurai
 **mengikuti jalur yang dilalui pemain**, serta dapat dipakai untuk **mengayun dari jangkar** melewati celah. Level dirakit otomatis dari **chunk**
 berdasarkan **seed** (PCG), tingkat kesulitan disesuaikan oleh **DDA** dari performa pemain,
-dan **enemy** memiliki AI (FSM) yang agresivitasnya dipengaruhi DDA.
+dan musuh memiliki AI (**Penjaga** dengan HFSM, **Ngengat** dengan Utility AI, **Gunting** penjaga jangkar) yang perilakunya dipengaruhi DDA.
 
 Alur integrasi yang ditampilkan di layar:
 
@@ -40,7 +40,7 @@ berupa primitif (kapsul dan kubus) sebagai placeholder.
 | Level | `Assets/Scripts/Level` | Checkpoint, kill zone, goal, jebakan, `LevelBuilder`/`ChunkBuilder` (instansiasi prefab per chunk) |
 | PCG | `Assets/Scripts/PCG` | Data chunk, perakit chunk berbobot berbasis seed, validasi jangkauan (BFS) |
 | DDA | `Assets/Scripts/DDA` | Pencatat performa, skor kesulitan rolling window, pemetaan ke parameter |
-| AI | `Assets/Scripts/AI` | FSM enemy (Patrol, Chase, Attack, Return) |
+| AI | `Assets/Scripts/AI` | Penjaga (HFSM + perception + memory), Ngengat (Utility AI), Gunting (FSM penjaga jangkar), `AIProfile` (perilaku dari DDA), spawner |
 | Data | `Assets/Scripts/Data` | `GameplayParameters` (sumber tunggal parameter) dan `PrefabLibrary` (daftar prefab) |
 | Debug | `Assets/Scripts/Debug` | HUD debug dan tombol demo |
 | UI | `Assets/Scripts/UI` | `PlayerHud`: nyawa, bar benang, level dan seed, umpan balik damage |
@@ -63,7 +63,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] **PCG**: 19 chunk (mudah/sedang/sulit, 4 ayun wajib, 2 benang boros, 1 peti) + tutorial ayun,
   perakit weighted ber-seed, tolak sambungan, validasi BFS (ayunan wajib dan tinggi peti diperhitungkan)
 - [x] **DDA**: rolling window performa, tiga kondisi, pemetaan parameter dengan clamp dan step limit
-- [x] **Game AI**: FSM enemy (Patrol, Chase, Attack, Return), agresivitas dari DDA
+- [x] **Game AI**: Penjaga HFSM (Patrol, Investigate, Chase, Attack, Retreat, Return) dengan perception dan memory,
+  Ngengat Utility AI yang menggigit benang, Gunting yang memutus benang saat pemain berayun, dan `AIProfile` yang mengubah keputusan AI sesuai DDA
 - [x] HUD debug (alur Performance -> DDA -> Parameter -> Gameplay), tombol demo, game loop antar level
 - [x] Benang berbasis jalur (terurai mengikuti jejak, tergulung saat mundur), pickup gulungan benang
 - [x] Benang sebagai alat wajib: anggaran ketat, chunk ayun wajib, tarik peti untuk pijakan, peringatan benang menipis
@@ -188,6 +189,93 @@ Benang wol (tebal 0,12) bergradasi dari titik tambat ke pemain dan dihaluskan de
 yang dicatat saat pemain di tanah digambar sedikit di atas permukaan. Segmen kendur ke pemain menggantung sesuai
 sisa benang, garis kait ke jangkar atau peti hampir lurus, ada simpul kecil di checkpoint, dan partikel serat
 muncul saat mengait atau melepas.
+
+## Game AI
+
+Semua musuh membaca `AIProfile`, yaitu profil perilaku yang diturunkan dari `aggression` hasil DDA.
+DDA tidak hanya mengubah angka (jarak deteksi, kecepatan, jeda serangan), tetapi juga menyalakan atau mematikan perilaku:
+
+| Perilaku | Mudah (agresi 0) | Sulit (agresi 1) |
+|---|---|---|
+| Penjaga mundur setelah menyerang | 75% | 5% |
+| Alert kelompok (panggil rekan) | tidak (mulai agresi 0,4) | ya, jangkauan 16 |
+| Rekan yang dipanggil | memeriksa lokasi | mengapit dari sisi lain (mulai agresi 0,7) |
+| Penjaga mendengar getaran benang | tidak (mulai agresi 0,35) | ya, jangkauan 9 |
+| Penjaga memprediksi arah pemain | tidak (mulai agresi 0,6) | ya, 0,5 detik ke depan |
+| Lama Penjaga memeriksa posisi terakhir | 1,2 detik | 4 detik |
+| Ngengat berani / takut | x0,55 / x1,2 | x1,1 / x0,35 |
+| Ngengat mengincar benang saat pemain berayun | tidak (mulai agresi 0,5) | ya |
+| Gigitan Ngengat / batas bawah benang | 1,5 / 85% | 3 / 70% |
+| Ngengat menghindar saat disergap | tidak | ya (mulai agresi 0,6) |
+| Peluang Ngengat muncul per titik spawn | 25% | 70% |
+| Gunting di awal | berpatroli di atas jangkar | menunggu di samping jangkar (ambush, mulai agresi 0,5) |
+| Gunting membaca jangkar yang dibidik pemain | tidak | ya (mulai agresi 0,7) |
+| Ancang-ancang / jeda Gunting | 1,2 / 6 detik | 0,45 / 2,5 detik |
+| Peluang Gunting menjaga satu jangkar | 20% | 75% |
+
+### Penjaga (HFSM)
+
+`EnemyBrain` memakai tiga kelompok state:
+
+- **Tenang:** Patrol (bolak-balik di platform), Return (kembali ke pos).
+- **Waspada:** Investigate, yaitu berjalan ke posisi terakhir pemain (memory) lalu menoleh kiri-kanan.
+- **Tempur:** Chase, Flank (mengapit atas panggilan rekan), Attack (ancang-ancang berkedip lalu menerjang),
+  Retreat (menjauh sambil menghadap pemain; melawan bila terpojok).
+
+Taktik kelompok: Penjaga yang melihat pemain memanggil Penjaga lain dalam jangkauan alert (jeda 3 detik per enemy,
+tidak berantai). Penerima yang sedang bertempur mengabaikannya. Pada difficulty sedang penerima memeriksa lokasi
+yang dilaporkan (Investigate); pada difficulty tinggi penerima menuju sisi pemain yang berlawanan dari pemanggil
+(Flank, warna toska), lalu menyerang bila pemain terjepit. Setiap alert memunculkan pesan di layar.
+
+Perception: penglihatan jauh ke arah hadap dan pendek ke belakang (40%), serta pendengaran getaran benang saat
+pemain berayun atau benangnya tegang. Setelah menyerang, Penjaga memilih mundur atau terus menekan berdasarkan
+peluang dari profil DDA. Label di atas kepala dan HUD debug menampilkan state beserta alasan keputusannya
+(misal "kehilangan jejak, cek posisi terakhir").
+
+### Ngengat (Utility AI)
+
+`MothBrain` terbang di sekitar sarang di atas platform dan tidak menyerang pemain. Ngengat menggigit benang
+sehingga panjang benang maksimum berkurang sampai checkpoint berikutnya. Setiap 0,15 detik empat aksi dinilai:
+
+- **Wander:** skor tetap 0,2.
+- **Makan benang:** lapar x kedekatan titik benang x keberanian, ditambah bonus bila benang bergetar (saat sulit).
+  Hanya benang yang berjarak 1,5 sampai 6 unit dari pemain yang diincar, jadi Ngengat tidak menggigit dari
+  belakang setelah pemain lewat.
+- **Kabur:** kedekatan pemain x rasa takut; maksimal setelah menggigit, atau saat pemain menyergapnya
+  (menghindar, mulai agresi 0,6).
+- **Pulang:** naik bila terlalu jauh dari sarang.
+
+Aksi dengan skor tertinggi dipilih, dengan bonus 0,08 untuk aksi yang sedang berjalan agar tidak berganti-ganti.
+Gigitan dibatasi agar panjang benang tidak turun di bawah batas dari profil, sehingga jarak checkpoint hasil PCG tetap
+bisa ditempuh. HUD debug menampilkan skor keempat aksi untuk Ngengat terdekat. Setiap gigitan memicu
+`AIEvents.ThreadBitten` yang bisa dibaca DDA.
+
+**Melawan Ngengat:** sentuh atau lompat ke Ngengat untuk menjatuhkannya (KO). Ngengat jatuh berputar lalu hilang
+sampai level dibangun ulang, dan benang yang dicurinya sejak checkpoint terakhir dikembalikan. Saat sulit, Ngengat
+menghindar bila pemain bergerak cepat ke arahnya dari jarak 2,5 unit, jadi pemain perlu menunggu Ngengat lengah,
+misalnya saat sedang menuju benang. Setiap KO memicu `AIEvents.MothDefeated`.
+
+### Gunting (FSM + perception + memory)
+
+`ScissorsBrain` menjaga satu jangkar dan memutus benang saat pemain berayun. Gunting tidak memberi damage:
+benang yang diputus membuat pemain terlepas dari jangkar, sehingga bisa jatuh ke celah. Spawner memasang Gunting
+pada jangkar baru hasil PCG (kecuali chunk tutorial ayun).
+
+- **Patrol / Ambush:** berpatroli di atas jangkar, atau pada difficulty tinggi diam menunggu di samping jangkar.
+- **Stalk:** pemain terlihat; Gunting condong ke posisi terakhir pemain. Saat sulit, Gunting membaca jangkar yang
+  sedang dibidik pemain (jangkar tersorot) dan pindah lebih dulu ke posisi ambush.
+- **Strike:** pemain berayun di wilayahnya (radius 6). Gunting terbang ke tengah tali, ancang-ancang dengan bilah
+  terbuka lebar dan berkedip putih-merah, lalu memotong bila tali masih terjangkau.
+- **Recover:** kembali ke pos selama jeda. **Stunned:** pemain yang tidak sedang berayun menyentuh Gunting
+  (menendang), sehingga Gunting jatuh berputar selama 3 detik.
+
+Memory: Gunting menghitung berapa kali pemain berayun di wilayahnya. Setelah sekali, Gunting menunggu di jangkar
+(ambush) walau difficulty rendah, jadi percobaan ulang setelah jatuh terasa berbeda.
+
+Cara lolos: lepas ayunan (lepas Shift/J atau Space) sebelum ancang-ancang selesai, berayun cepat agar tali
+bergerak keluar jangkauan potong, atau tendang Gunting sebelum mengait jangkar. Untuk pengujian, centang
+`forceScissors` pada komponen `EnemySpawner` di `GameDirector` lalu tekan F6. Setiap potongan memicu
+`AIEvents.ThreadCut`.
 
 ## HUD Pemain
 
