@@ -42,6 +42,17 @@ namespace Untai.AI
         /// <summary>Batas bawah panjang benang (rasio dari panjang dasar DDA) agar level tetap bisa diselesaikan.</summary>
         public float mothFloorRatio;
 
+        /// <summary>Gunting menunggu diam di samping jangkar (ambush), bukan berpatroli.</summary>
+        public bool scissorsAmbush;
+        /// <summary>Gunting pindah lebih dulu ke jangkar yang sedang dibidik pemain.</summary>
+        public bool scissorsPredict;
+        public float scissorsDetect;
+        /// <summary>Lama ancang-ancang sebelum memotong (waktu reaksi pemain).</summary>
+        public float scissorsWindup;
+        public float scissorsCooldown;
+        /// <summary>Peluang Gunting muncul pada satu jangkar.</summary>
+        public float scissorsChance;
+
         public static AIProfile From(float a)
         {
             a = Mathf.Clamp01(a);
@@ -61,6 +72,13 @@ namespace Untai.AI
             p.mothTargetsSwing = a >= 0.5f;
             p.mothBite = Mathf.Lerp(1.5f, 3f, a);
             p.mothFloorRatio = Mathf.Lerp(0.85f, 0.7f, a);
+
+            p.scissorsAmbush = a >= 0.5f;
+            p.scissorsPredict = a >= 0.7f;
+            p.scissorsDetect = Mathf.Lerp(4f, 8f, a);
+            p.scissorsWindup = Mathf.Lerp(1.2f, 0.45f, a);
+            p.scissorsCooldown = Mathf.Lerp(6f, 2.5f, a);
+            p.scissorsChance = Mathf.Lerp(0.2f, 0.75f, a);
             return p;
         }
 
@@ -80,6 +98,11 @@ namespace Untai.AI
               .Append("  incar ayunan ").Append(mothTargetsSwing ? "YA" : "tidak")
               .Append("  gigit ").Append(mothBite.ToString("0.0"))
               .Append("  batas benang ").Append((mothFloorRatio * 100f).ToString("0")).Append("%\n");
+            sb.Append("  Gunting: ").Append(scissorsAmbush ? "AMBUSH di jangkar" : "patroli")
+              .Append("  prediksi jangkar ").Append(scissorsPredict ? "YA" : "tidak")
+              .Append("  ancang ").Append(scissorsWindup.ToString("0.00")).Append('s')
+              .Append("  jeda ").Append(scissorsCooldown.ToString("0.0")).Append('s')
+              .Append("  muncul ").Append((scissorsChance * 100f).ToString("0")).Append("%\n");
         }
     }
 
@@ -89,9 +112,17 @@ namespace Untai.AI
         /// <summary>Ngengat menggigit benang (jumlah panjang benang yang hilang).</summary>
         public static event Action<float> ThreadBitten;
 
+        /// <summary>Gunting memutus benang saat pemain berayun (pemain terlepas dari jangkar).</summary>
+        public static event Action ThreadCut;
+
         public static void RaiseThreadBitten(float amount) => ThreadBitten?.Invoke(amount);
+        public static void RaiseThreadCut() => ThreadCut?.Invoke();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => ThreadBitten = null;
+        static void ResetStatics()
+        {
+            ThreadBitten = null;
+            ThreadCut = null;
+        }
     }
 }

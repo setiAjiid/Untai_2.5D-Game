@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Untai.Level;
 using Untai.Player;
+using Untai.Thread;
 
 namespace Untai.AI
 {
@@ -32,15 +34,60 @@ namespace Untai.AI
             }
         }
 
+        Transform Root
+        {
+            get
+            {
+                if (_root == null)
+                {
+                    _root = new GameObject("Enemies").transform;
+                    if (level != null && level.Root != null) _root.SetParent(level.Root, false);
+                }
+                return _root;
+            }
+        }
+
         void Spawn(EnemySpawnInfo info)
         {
-            if (_root == null)
-            {
-                _root = new GameObject("Enemies").transform;
-                if (level != null && level.Root != null) _root.SetParent(level.Root, false);
-            }
-            OnEnemyCreated(EnemyBrain.Create(info.position, info.minX, info.maxX, player, _root));
+            OnEnemyCreated(EnemyBrain.Create(info.position, info.minX, info.maxX, player, Root));
             TrySpawnMoth(info);
+        }
+
+        // ---------- Gunting ----------
+
+        [Header("Gunting")]
+        [Tooltip("Untuk pengujian: setiap jangkar (selain tutorial) selalu dijaga Gunting.")]
+        public bool forceScissors;
+
+        readonly HashSet<Anchor> _seenAnchors = new HashSet<Anchor>();
+        float _nextAnchorScan;
+
+        /// <summary>
+        /// Jangkar dibuat per chunk oleh PCG. Spawner memeriksa jangkar baru secara berkala dan
+        /// menempatkan Gunting dengan peluang dari profil DDA (20% mudah sampai 75% sulit).
+        /// Jangkar di chunk tutorial ayun dilewati. Angka acak berasal dari posisi jangkar, jadi
+        /// seed yang sama memberi hasil sama.
+        /// </summary>
+        void Update()
+        {
+            if (level == null || Time.time < _nextAnchorScan) return;
+            _nextAnchorScan = Time.time + 0.25f;
+            var anchors = Anchor.All;
+            for (int i = 0; i < anchors.Count; i++)
+            {
+                var a = anchors[i];
+                if (a == null || !_seenAnchors.Add(a)) continue;
+                if (InTutorial(a.transform.position.x)) continue;
+                float chance = forceScissors ? 1f : AIProfile.Current.scissorsChance;
+                if (PositionHash(a.transform.position + new Vector3(3.1f, 1.7f, 0f)) >= chance) continue;
+                ScissorsBrain.Create(a, player, Root);
+            }
+        }
+
+        bool InTutorial(float x)
+        {
+            var t = level.TutorialChunk;
+            return t != null && x >= t.startX && x < t.endX;
         }
 
         /// <summary>
@@ -54,7 +101,7 @@ namespace Untai.AI
             float chance = Mathf.Lerp(mothChanceEasy, mothChanceHard, a);
             if (PositionHash(info.position) >= chance) return;
             Vector3 nest = new Vector3((info.minX + info.maxX) * 0.5f, info.position.y + mothNestHeight, 0f);
-            MothBrain.Create(nest, player, _root);
+            MothBrain.Create(nest, player, Root);
         }
 
         [Header("Ngengat")]
@@ -74,6 +121,7 @@ namespace Untai.AI
         {
             if (_root != null) Destroy(_root.gameObject);
             _root = null;
+            _seenAnchors.Clear();
         }
     }
 }
