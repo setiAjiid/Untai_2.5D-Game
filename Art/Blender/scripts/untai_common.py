@@ -356,7 +356,7 @@ class Preview:
 
         gmat = mat("Preview_Wall", "#8FA58A", 0.9)
         wb = bmesh.new()
-        bmesh.ops.create_grid(wb, x_segments=1, y_segments=1, size=3 * s)
+        bmesh.ops.create_grid(wb, x_segments=1, y_segments=1, size=5 * s)
         wall = to_obj("Preview_Wall", wb, gmat, self.coll)
         wall.location = (t.x, wall_y * s if wall_y is not None else 0.8, t.z)
         wall.rotation_euler = (math.radians(90), 0, 0)
