@@ -206,6 +206,7 @@ DDA tidak hanya mengubah angka (jarak deteksi, kecepatan, jeda serangan), tetapi
 | Ngengat berani / takut | x0,55 / x1,2 | x1,1 / x0,35 |
 | Ngengat mengincar benang saat pemain berayun | tidak (mulai agresi 0,5) | ya |
 | Gigitan Ngengat / batas bawah benang | 1,5 / 85% | 3 / 70% |
+| Ngengat menghindar saat disergap | tidak | ya (mulai agresi 0,6) |
 | Peluang Ngengat muncul per titik spawn | 25% | 70% |
 | Gunting di awal | berpatroli di atas jangkar | menunggu di samping jangkar (ambush, mulai agresi 0,5) |
 | Gunting membaca jangkar yang dibidik pemain | tidak | ya (mulai agresi 0,7) |
@@ -238,13 +239,21 @@ sehingga panjang benang maksimum berkurang sampai checkpoint berikutnya. Setiap 
 
 - **Wander:** skor tetap 0,2.
 - **Makan benang:** lapar x kedekatan titik benang x keberanian, ditambah bonus bila benang bergetar (saat sulit).
-- **Kabur:** kedekatan pemain x rasa takut; maksimal setelah menggigit atau setelah disentuh pemain (dihalau).
+  Hanya benang yang berjarak 1,5 sampai 6 unit dari pemain yang diincar, jadi Ngengat tidak menggigit dari
+  belakang setelah pemain lewat.
+- **Kabur:** kedekatan pemain x rasa takut; maksimal setelah menggigit, atau saat pemain menyergapnya
+  (menghindar, mulai agresi 0,6).
 - **Pulang:** naik bila terlalu jauh dari sarang.
 
 Aksi dengan skor tertinggi dipilih, dengan bonus 0,08 untuk aksi yang sedang berjalan agar tidak berganti-ganti.
 Gigitan dibatasi agar panjang benang tidak turun di bawah batas dari profil, sehingga jarak checkpoint hasil PCG tetap
 bisa ditempuh. HUD debug menampilkan skor keempat aksi untuk Ngengat terdekat. Setiap gigitan memicu
 `AIEvents.ThreadBitten` yang bisa dibaca DDA.
+
+**Melawan Ngengat:** sentuh atau lompat ke Ngengat untuk menjatuhkannya (KO). Ngengat jatuh berputar lalu hilang
+sampai level dibangun ulang, dan benang yang dicurinya sejak checkpoint terakhir dikembalikan. Saat sulit, Ngengat
+menghindar bila pemain bergerak cepat ke arahnya dari jarak 2,5 unit, jadi pemain perlu menunggu Ngengat lengah,
+misalnya saat sedang menuju benang. Setiap KO memicu `AIEvents.MothDefeated`.
 
 ### Gunting (FSM + perception + memory)
 
