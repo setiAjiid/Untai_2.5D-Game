@@ -362,7 +362,7 @@ class Preview:
         wall.rotation_euler = (math.radians(90), 0, 0)
         if floor_z is not None:
             fb = bmesh.new()
-            bmesh.ops.create_grid(fb, x_segments=1, y_segments=1, size=3 * s)
+            bmesh.ops.create_grid(fb, x_segments=1, y_segments=1, size=5 * s)
             floor = to_obj("Preview_Floor", fb, mat("Preview_Floor", "#7E9479", 0.9), self.coll)
             floor.location = (t.x, 0, floor_z)
 
