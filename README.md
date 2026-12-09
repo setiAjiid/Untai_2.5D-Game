@@ -198,6 +198,8 @@ DDA tidak hanya mengubah angka (jarak deteksi, kecepatan, jeda serangan), tetapi
 | Perilaku | Mudah (agresi 0) | Sulit (agresi 1) |
 |---|---|---|
 | Penjaga mundur setelah menyerang | 75% | 5% |
+| Alert kelompok (panggil rekan) | tidak (mulai agresi 0,4) | ya, jangkauan 16 |
+| Rekan yang dipanggil | memeriksa lokasi | mengapit dari sisi lain (mulai agresi 0,7) |
 | Penjaga mendengar getaran benang | tidak (mulai agresi 0,35) | ya, jangkauan 9 |
 | Penjaga memprediksi arah pemain | tidak (mulai agresi 0,6) | ya, 0,5 detik ke depan |
 | Lama Penjaga memeriksa posisi terakhir | 1,2 detik | 4 detik |
@@ -212,8 +214,13 @@ DDA tidak hanya mengubah angka (jarak deteksi, kecepatan, jeda serangan), tetapi
 
 - **Tenang:** Patrol (bolak-balik di platform), Return (kembali ke pos).
 - **Waspada:** Investigate, yaitu berjalan ke posisi terakhir pemain (memory) lalu menoleh kiri-kanan.
-- **Tempur:** Chase, Attack (ancang-ancang berkedip lalu menerjang), Retreat (menjauh sambil menghadap pemain;
-  melawan bila terpojok).
+- **Tempur:** Chase, Flank (mengapit atas panggilan rekan), Attack (ancang-ancang berkedip lalu menerjang),
+  Retreat (menjauh sambil menghadap pemain; melawan bila terpojok).
+
+Taktik kelompok: Penjaga yang melihat pemain memanggil Penjaga lain dalam jangkauan alert (jeda 3 detik per enemy,
+tidak berantai). Penerima yang sedang bertempur mengabaikannya. Pada difficulty sedang penerima memeriksa lokasi
+yang dilaporkan (Investigate); pada difficulty tinggi penerima menuju sisi pemain yang berlawanan dari pemanggil
+(Flank, warna toska), lalu menyerang bila pemain terjepit. Setiap alert memunculkan pesan di layar.
 
 Perception: penglihatan jauh ke arah hadap dan pendek ke belakang (40%), serta pendengaran getaran benang saat
 pemain berayun atau benangnya tegang. Setelah menyerang, Penjaga memilih mundur atau terus menekan berdasarkan
