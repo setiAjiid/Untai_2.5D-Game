@@ -38,7 +38,7 @@ berupa primitif (kapsul dan kubus) sebagai placeholder.
 | Player | `Assets/Scripts/Player` | Gerak samping, lompat variabel, nyawa, respawn |
 | Thread | `Assets/Scripts/Thread` | Sumber daya benang, render benang, ayunan jangkar |
 | Level | `Assets/Scripts/Level` | Checkpoint, kill zone, goal, jebakan, `LevelBuilder`/`ChunkBuilder` (instansiasi prefab per chunk) |
-| PCG | `Assets/Scripts/PCG` | Data chunk, perakit chunk berbobot berbasis seed, validasi jangkauan (BFS) |
+| PCG | `Assets/Scripts/PCG` | Data chunk, perakit chunk berbobot berbasis seed, validasi jangkauan (BFS), constraint penempatan (`PlacementRules`) |
 | DDA | `Assets/Scripts/DDA` | Pencatat performa, skor kesulitan rolling window, pemetaan ke parameter |
 | AI | `Assets/Scripts/AI` | Penjaga (HFSM + perception + memory), Ngengat (Utility AI), Gunting (FSM penjaga jangkar), `AIProfile` (perilaku dari DDA), spawner |
 | Data | `Assets/Scripts/Data` | `GameplayParameters` (sumber tunggal parameter) dan `PrefabLibrary` (daftar prefab) |
@@ -70,6 +70,11 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Benang sebagai alat wajib: anggaran ketat, chunk ayun wajib, tarik peti untuk pijakan, peringatan benang menipis
 - [x] HUD pemain (nyawa, bar benang, level dan seed) dengan umpan balik damage
 - [x] Title Screen ke Untai_Main (seed acak, seed tetap, atau seed dari kolom input), Esc kembali ke Title
+- [x] Constraint penempatan musuh dan pickup (zona mendarat ayunan, Gunting hanya di chunk berjangkar,
+  Ngengat hanya bila anggaran benang cukup, pickup di rute berisiko)
+- [x] Regenerasi seed sama di dua difficulty, ditampilkan berdampingan (F10)
+- [x] Kurva ketegangan (PCG lapis makro: bangun, istirahat, puncak sebelum goal) dan validasi anggaran benang
+  (BFS dan jarak checkpoint tahan satu gigitan Ngengat)
 - [ ] Companion Utility AI, aset visual, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -307,5 +312,41 @@ merah, hati yang hilang berkedip, dan karakter berkedip selama kebal. Pesan sing
 | F7 | Level berikutnya |
 | F8 | Reset DDA |
 | F9 | Lompat ke chunk berikutnya |
+| F10 | Bandingkan seed ini di difficulty mudah dan sulit (A/D geser, W/S zoom, 1/2 main versi itu, G uji Gunting/Ngengat di pratinjau, F10 tutup) |
+
+## Constraint Penempatan (PCG lapis mikro)
+
+Aturan ada di `PCG/PlacementRules.cs` dan diterapkan `ChunkBuilder` setiap chunk dibangun:
+
+| Constraint | Cara kerja |
+|---|---|
+| Musuh tidak di titik mendarat ayunan | Untuk setiap jangkar, 3 unit pertama platform di kanannya (dalam 8 unit) menjadi zona mendarat. Rentang patroli dipotong zona ini; bila sisa < 1.5 unit, titik spawn ditolak dan diganti titik berikutnya. |
+| Gunting hanya di chunk berjangkar | Musuh platform menjadi Gunting dengan peluang `enemyMix`, hanya bila chunk punya jangkar; Gunting membawa posisi jangkar terdekat (`EnemySpawnInfo.anchor`). |
+| Ngengat hanya bila benang cukup | `mothCount` Ngengat dipasang hanya bila sisa benang di akhir chunk dikurangi satu gigitan (4) masih >= 2. |
+| Pickup di rute berisiko | Pickup diletakkan di bawah busur ayunan atau di atas celah terlebar; chunk tanpa jangkar dan celah tidak mendapat pickup. |
+
+`enemyMix` dan `mothCount` adalah parameter baru di `GameplayParameters` (default 0, ditulis DDA nanti).
+`EnemySpawnInfo.kind` memberi tahu modul AI jenis musuh yang harus dibuat. Penolakan constraint tampil di
+label chunk dan di panel F10.
+
+## Kurva Ketegangan (PCG lapis makro)
+
+`PCG/TensionCurve.cs` memberi target ketegangan untuk setiap chunk menurut posisinya di level:
+naik di awal (bangun), turun (istirahat), lalu naik sampai puncak tepat sebelum goal.
+
+- Ketegangan chunk berasal dari tingkatnya (mudah 0.15, sedang 0.5, sulit 0.85), +0.1 untuk chunk ayun wajib.
+- Bobot pemilihan chunk dikali kecocokan dengan target (Gaussian, minimal 0.15), sehingga bobot tingkat
+  dari DDA tetap menjadi batas: chunk berbobot 0 tidak pernah terpilih.
+- Fase istirahat mengurangi isi chunk: musuh berkurang satu (minimal 1) dan jebakan separuh.
+- `tensionCurve` (default 0.5, ditulis DDA) menggeser seluruh kurva turun (0, santai) atau naik (1, tegang).
+- Fase dan target tampil di label chunk; panel F10 menggambar target (garis kuning) dan chunk terpilih (batang).
+
+## Validasi Anggaran Benang
+
+Bila `mothCount` > 0, satu gigitan Ngengat (4 satuan jalur) disisihkan dari benang:
+
+- BFS memvalidasi chunk dengan sisa benang yang sudah dikurangi gigitan, termasuk jangkauan tali ayunan.
+- Chunk yang tidak muat dalam benang setelah gigitan ditolak.
+- Checkpoint dipasang lebih rapat agar jarak antar checkpoint tetap terjangkau setelah digigit.
 
 Alur sistem, keputusan desain per fase, dan skenario demo: [docs/DEV_LOG.md](docs/DEV_LOG.md).
