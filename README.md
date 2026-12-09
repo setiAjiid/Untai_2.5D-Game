@@ -79,6 +79,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   (BFS dan jarak checkpoint tahan satu gigitan Ngengat)
 - [x] Model pemain **Gelendong** (kumparan kayu ber-rig) dengan animasi Idle, Run, Jump, Fall, Land, Swing
 - [x] Model **Penjaga** (bantal jarum ber-rig) dengan animasi Walk, Run, Look, AttackWindup, AttackLunge, Retreat
+- [x] Model **Gunting** (gunting jahit berwajah kancing) dengan bilah yang dibuka-tutup kode
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -141,7 +142,7 @@ Sebagian besar pengaturan sudah otomatis. Yang masih perlu dilakukan sendiri:
 ## Prefab dan PrefabLibrary
 
 ```
-Assets/Prefabs/Characters/  Player.prefab   Enemy.prefab
+Assets/Prefabs/Characters/  Player.prefab   Enemy.prefab    Scissors.prefab (dibuat menu Setup Gunting Model)
 Assets/Prefabs/Level/       Platform.prefab Checkpoint.prefab Goal.prefab Trap.prefab KillZone.prefab PullCrate.prefab
 Assets/Prefabs/Thread/      Anchor.prefab   ThreadPickup.prefab
 Assets/Data/Resources/Untai/PrefabLibrary.asset   (referensi semua prefab + ukuran dasar platform)
@@ -245,6 +246,44 @@ Assets/Art/Characters/Penjaga/AC_Penjaga.controller   dibuat oleh menu setup
 
   Saat menggabung ulang potongan, kain badan harus menjadi objek aktif agar tetap di slot material pertama.
   Potongan sebelum digabung tersimpan di koleksi tersembunyi `Penjaga_Parts_Backup`.
+
+## Model Gunting (Kancing Galak)
+
+Gunting berupa gunting jahit dengan bilah baja lebar dan gagang kayu walnut yang cincinnya dililit benang
+oranye. Kepala sekrupnya adalah kancing kayu besar berwajah: mata melirik ke ujung bilah, alis marah, dan
+mulut cemberut. Wajah ada di sekrup sehingga selalu tegak dan terlihat walau bilah terbuka lebar. Desain
+orisinal untuk Untai.
+
+```
+Art/Blender/Gunting.blend                        sumber model (di luar Assets)
+Art/Blender/scripts/gunting_build.py             skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/gunting_preview.png          render preview (patrol 14 derajat, ancang-ancang 45 derajat, serong)
+Assets/Art/Characters/Gunting/Gunting.fbx        hasil ekspor untuk Unity
+Assets/Prefabs/Characters/Scissors.prefab        dibuat oleh menu setup
+```
+
+- **Ukuran:** panjang sekitar 1,02 unit (ujung bilah +0,56, cincin -0,46 dari sekrup), tinggi 0,38 saat tertutup,
+  tebal 0,17 termasuk wajah. Kira-kira sebesar primitif lama (bilah 0,95), sehingga jangkauan potong tetap masuk akal.
+- **Struktur:** statis, tanpa armature. `Hub` (kancing berwajah) diam; `BladeA` (bilah atas) dan `BladeB` (bilah
+  bawah) berpivot tepat di sekrup dengan rotasi lokal identitas saat tertutup. Gagang (`HandleA`, `HandleB`)
+  adalah anak bilahnya, jadi ikut berputar. `ScissorsBrain` tetap membuka-tutup bilah dengan
+  `Euler(0, 0, ±open)`.
+- **Warna state:** renderer `BladeA` dan `BladeB` hanya berisi baja (satu slot material), sehingga
+  `sharedMaterial` per state dan kedipan putih-merah saat Strike hanya mewarnai bilah. Gagang, benang, dan
+  kancing tetap netral.
+- **Pemasangan:** jalankan menu **Untai > Setup Gunting Model**. Menu ini:
+  - mengatur impor FBX (statis, tanpa animasi, `bakeAxisConversion`);
+  - membuat `Scissors.prefab` berisi `ScissorsVisual` dan child `Model` (tanpa rotasi; FBX sudah menghadap kamera);
+  - mengisi slot `scissors` di `PrefabLibrary`.
+
+  Aman diulang setelah ekspor ulang. Bila slot kosong atau prefab tidak lengkap, `ScissorsBrain.Create` kembali
+  membuat bola dan dua kubus seperti sebelumnya.
+- **`ScissorsVisual`:** komponen di root prefab yang menyimpan transform `bladeA`/`bladeB` dan renderer
+  bilahnya. `ScissorsBrain.Create` mengambil referensi dari sini.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/gunting_build.py -- <root proyek>`.
+  Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
+  Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
 
 ## Mekanik Benang
 
