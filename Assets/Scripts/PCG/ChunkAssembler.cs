@@ -56,24 +56,26 @@ namespace Untai.PCG
         /// <summary>
         /// Bobot chunk = bobot tingkat dari parameter; 0 jika celahnya melebihi batas parameter.
         /// Chunk ayun wajib dikecualikan dari batas celah karena celahnya diseberangi lewat jangkar.
+        /// Bila tensionTarget >= 0, bobot dikali kecocokan chunk dengan kurva ketegangan.
         /// </summary>
-        public float Weight(ChunkDefinition c, ChunkDefinition prev, GameplayParameters p)
+        public float Weight(ChunkDefinition c, ChunkDefinition prev, GameplayParameters p, float tensionTarget = -1f)
         {
             if (!c.swingOnly && c.MaxGap > p.maxGapWidth + 0.01f) return 0f;
             float w = Mathf.Max(0f, p.TierWeight((int)c.tier));
             if (c == prev) w *= 0.25f; // kurangi pengulangan chunk yang sama berturut-turut
+            if (tensionTarget >= 0f) w *= TensionCurve.Affinity(c, tensionTarget);
             return w;
         }
 
-        ChunkDefinition PickWeighted(ChunkDefinition prev, GameplayParameters p)
+        ChunkDefinition PickWeighted(ChunkDefinition prev, GameplayParameters p, float tensionTarget)
         {
             float total = 0f;
-            for (int i = 0; i < _library.Count; i++) total += Weight(_library[i], prev, p);
+            for (int i = 0; i < _library.Count; i++) total += Weight(_library[i], prev, p, tensionTarget);
             if (total <= 0f) return null;
             float r = Random.value * total;
             for (int i = 0; i < _library.Count; i++)
             {
-                r -= Weight(_library[i], prev, p);
+                r -= Weight(_library[i], prev, p, tensionTarget);
                 if (r <= 0f) return _library[i];
             }
             return _library[_library.Count - 1];
@@ -85,14 +87,14 @@ namespace Untai.PCG
         /// sampai maxAttempts, lalu jatuh ke chunk paling aman.
         /// </summary>
         public PickResult Pick(int levelSeed, int index, ChunkDefinition prev, float prevExit,
-            GameplayParameters p, System.Func<ChunkDefinition, string> validate = null)
+            GameplayParameters p, System.Func<ChunkDefinition, string> validate = null, float tensionTarget = -1f)
         {
             string lastReason = null;
             for (int attempt = 0; attempt < maxAttempts; attempt++)
             {
                 int seed = DeriveSeed(levelSeed, index, attempt);
                 Random.InitState(seed);
-                var c = PickWeighted(prev, p);
+                var c = PickWeighted(prev, p, tensionTarget);
                 if (c == null) { lastReason = "tak ada kandidat berbobot"; break; }
                 if (!ConnectionOk(prevExit, c)) { lastReason = c.id + ": sambungan tidak cocok"; continue; }
                 if (validate != null)
