@@ -182,6 +182,64 @@ Assets/Art/Characters/Gelendong/AC_Gelendong.controller   dibuat oleh menu setup
   "FBX All", Forward -Z, Up Y, tanpa leaf bones, Bake Animation dengan All Actions. Potongan model sebelum
   digabung tersimpan di koleksi tersembunyi `Gelendong_Parts_Backup`.
 
+## Model Penjaga (Bantal Jarum)
+
+Penjaga berupa bantal jarum kain bergalur enam yang dililit benang oranye, bermata kancing hitam dengan alis
+jahitan, bertopi kancing kayu bermahkota peniti, berlengan kayu pendek, dan berkaki bidal kuningan.
+Peniti di kepala memberi alasan menyeruduk saat menyerang. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Penjaga.blend                        sumber model, rig, dan animasi (di luar Assets)
+Art/Blender/preview/penjaga_preview.png          render preview model
+Art/Blender/preview/penjaga_animations.png       pose kunci (baris: Walk, Run, Look, AttackWindup, AttackLunge, Retreat)
+Assets/Art/Characters/Penjaga/Penjaga.fbx        hasil ekspor untuk Unity
+Assets/Art/Characters/Penjaga/AC_Penjaga.controller   dibuat oleh menu setup
+```
+
+- **Ukuran:** tinggi sekitar 1,55 unit, badan selebar 0,88 unit (peniti samping sampai 1,06), muat di kapsul
+  Penjaga 0,9 x 1,6. Sekitar 14,6 ribu segitiga, satu mesh dengan 11 slot material.
+- **Pivot dan skala:** pivot di telapak kaki, depan menghadap -Y di Blender. Root `Enemy.prefab` tetap
+  berskala (0,9; 0,8; 0,9) agar collider tidak berubah, jadi child `Model` dipasang di dasar kapsul (y lokal -1)
+  dengan skala kebalikannya (1/0,9; 1/0,8; 1/0,9). Skala X dan Z sama, jadi putaran yaw tidak menimbulkan shear.
+- **Warna state:** kain badan ada di slot material pertama (`M_Penjaga_Body`), sehingga
+  `EnemyBrain.bodyRenderer` yang mengganti `sharedMaterial` hanya mewarnai kain. Benang, kancing, kayu,
+  kuningan, dan peniti tetap netral. Kedipan putih saat ancang-ancang juga hanya mengenai kain.
+- **Rig:** 8 tulang (Root, Body, Cushion, Crown, Arm.L/R, Leg.L/R), bobot kaku per bagian. Squash/stretch
+  hanya lewat skala tulang daun `Cushion` (kain, wajah, peniti badan). Mahkota peniti (`Crown`) adalah anak
+  `Body`, dan animasi menggeser `Crown` mengikuti tinggi kain.
+- **Animasi (24 fps):** Walk 24f (loop), Run 16f (loop), Look 48f (loop, menoleh kiri-kanan),
+  AttackWindup 12f (loop, jongkok gemetar dengan peniti tertarik ke belakang), AttackLunge 10f (menyeruduk
+  dengan peniti di depan), Retreat 16f (loop, mundur condong ke belakang dengan lengan menjaga).
+- **Pemasangan:** jalankan menu **Untai > Setup Penjaga Model**. Menu ini:
+  - mengatur impor FBX (Generic, nama dan loop klip);
+  - membuat `AC_Penjaga.controller`;
+  - membuang visual kapsul dan "Visor" dari `Enemy.prefab` (renderer dibuang, bukan dimatikan);
+  - memasang model;
+  - mengarahkan `bodyRenderer` ke renderer model;
+  - menambahkan `EnemyAnimator`.
+
+  Collider, label state, dan `EnemyBrain` tidak disentuh. Aman diulang setelah ekspor ulang.
+- **`EnemyAnimator`:** memilih klip lewat parameter int `Action` dan mengatur tempo lewat `MoveSpeedMul`
+  sesuai kecepatan:
+
+  | State EnemyBrain | Klip |
+  |---|---|
+  | Patrol, Investigate, Return | Walk saat bergerak, Look saat diam |
+  | Chase, Flank | Run saat bergerak, Look saat tertahan di tepi platform |
+  | Attack | AttackWindup selama ancang-ancang, AttackLunge saat menerjang |
+  | Retreat | Retreat |
+
+  Model menghadap arah gerak dengan serong 30 derajat ke kamera. Saat Attack dan Retreat, model selalu
+  menghadap pemain, mengikuti arah pandang `EnemyBrain`. Bila model terbalik arah, ubah `modelYawOffset`.
+- **Ekspor ulang dari Blender:** pilih `Penjaga_Rig` dan `Penjaga_Mesh`, lalu ekspor FBX dengan pengaturan:
+  - Apply Scalings "FBX All";
+  - Forward -Z, Up Y;
+  - tanpa leaf bones;
+  - Bake Animation dengan All Actions.
+
+  Saat menggabung ulang potongan, kain badan harus menjadi objek aktif agar tetap di slot material pertama.
+  Potongan sebelum digabung tersimpan di koleksi tersembunyi `Penjaga_Parts_Backup`.
+
 ## Mekanik Benang
 
 - Benang terikat pada checkpoint aktif dan **terurai mengikuti jalur** yang benar-benar dilalui pemain.
