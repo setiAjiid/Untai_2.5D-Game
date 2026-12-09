@@ -122,6 +122,7 @@ namespace Untai.AI
             if (_root != null) Destroy(_root.gameObject);
             _root = null;
             _seenAnchors.Clear();
+            NavGrid2D.Clear(); // geometri level berganti: status sel grid navigasi tidak berlaku lagi
         }
     }
 }

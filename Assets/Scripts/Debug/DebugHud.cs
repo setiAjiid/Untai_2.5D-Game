@@ -183,6 +183,7 @@ namespace Untai.DebugTools
                   .Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(EnemyBrain.StateColor(e.State))).Append('>')
                   .Append(EnemyBrain.StateLabel(e.State)).Append("</color>")
                   .Append("  jarak ").Append(d.ToString("0.0"))
+                  .Append("  lihat ").Append(SightText(e.SeesTarget, e.SightBlocked))
                   .Append("  <color=#cccccc>").Append(e.LastDecision).Append("</color>\n");
             }
 
@@ -212,6 +213,18 @@ namespace Untai.DebugTools
                       .Append(nearest.Scores[a].ToString("0.00")).Append(chosen ? "</b>" : "");
                 }
                 sb.Append('\n');
+                // Navigation + steering: hasil A* terakhir dan kecepatan.
+                sb.Append("  nav: ");
+                if (nearest.PathFailed) sb.Append("<color=#ff8080>tanpa jalan</color>");
+                else if (nearest.PathExpanded == 0) sb.Append("langsung (tujuan terlihat)");
+                else
+                {
+                    sb.Append("A* ").Append(nearest.PathExpanded).Append(" node, ")
+                      .Append(nearest.Path.Count).Append(" waypoint");
+                    if (nearest.PathPartial) sb.Append(" <color=#ffb060>(parsial)</color>");
+                }
+                sb.Append("  kecepatan ").Append(nearest.Velocity.magnitude.ToString("0.0"))
+                  .Append("  | A* total ").Append(NavGrid2D.SearchCount).Append('\n');
             }
 
             // Gunting (FSM + perception + memory): gunting terdekat beserta alasan keputusannya.
@@ -229,9 +242,15 @@ namespace Untai.DebugTools
                 sb.Append("  G").Append(near.Id).Append(" <color=#")
                   .Append(ColorUtility.ToHtmlStringRGB(ScissorsBrain.StateColor(near.State))).Append('>')
                   .Append(ScissorsBrain.StateLabel(near.State)).Append("</color>  ingat ayunan ").Append(near.SwingsSeen)
+                  .Append("  lihat ").Append(SightText(near.SeesTarget, near.SightBlocked))
                   .Append("  <color=#cccccc>").Append(near.LastDecision).Append("</color>\n");
             }
+            sb.Append("  <color=#999>garis: <color=#4dff66>hijau</color> terlihat, <color=#ff4040>merah</color> terhalang,")
+              .Append(" <color=#4df2ff>cyan</color> jalur A*, <color=#fff24d>kuning</color> kecepatan</color>\n");
         }
+
+        static string SightText(bool sees, bool blocked) =>
+            sees ? "<color=#4dff66>YA</color>" : blocked ? "<color=#ff4040>TERHALANG</color>" : "tidak";
 
         void AppendGameplay(StringBuilder sb)
         {

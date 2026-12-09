@@ -40,7 +40,7 @@ berupa primitif (kapsul dan kubus) sebagai placeholder.
 | Level | `Assets/Scripts/Level` | Checkpoint, kill zone, goal, jebakan, `LevelBuilder`/`ChunkBuilder` (instansiasi prefab per chunk) |
 | PCG | `Assets/Scripts/PCG` | Data chunk, perakit chunk berbobot berbasis seed, validasi jangkauan (BFS), constraint penempatan (`PlacementRules`) |
 | DDA | `Assets/Scripts/DDA` | Pencatat performa, skor kesulitan rolling window, pemetaan ke parameter |
-| AI | `Assets/Scripts/AI` | Penjaga (HFSM + perception + memory), Ngengat (Utility AI), Gunting (FSM penjaga jangkar), `AIProfile` (perilaku dari DDA), spawner |
+| AI | `Assets/Scripts/AI` | Penjaga (HFSM + perception + memory), Ngengat (Utility AI + A\* + steering), Gunting (FSM penjaga jangkar), `AIProfile` (perilaku dari DDA), `Perception2D` (Line of Sight), `NavGrid2D` (grid + A\*), `Steering2D`, spawner |
 | Data | `Assets/Scripts/Data` | `GameplayParameters` (sumber tunggal parameter) dan `PrefabLibrary` (daftar prefab) |
 | Debug | `Assets/Scripts/Debug` | HUD debug dan tombol demo |
 | UI | `Assets/Scripts/UI` | `PlayerHud`: nyawa, bar benang, level dan seed, umpan balik damage |
@@ -65,6 +65,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] **DDA**: rolling window performa, tiga kondisi, pemetaan parameter dengan clamp dan step limit
 - [x] **Game AI**: Penjaga HFSM (Patrol, Investigate, Chase, Attack, Retreat, Return) dengan perception dan memory,
   Ngengat Utility AI yang menggigit benang, Gunting yang memutus benang saat pemain berayun, dan `AIProfile` yang mengubah keputusan AI sesuai DDA
+- [x] **Perception & navigasi**: Line of Sight (raycast) untuk Penjaga dan Gunting, pathfinding A\* di grid 2D dan
+  steering (Seek, Arrive, Separation) untuk Ngengat, garis debug LOS dan jalur di Game view
 - [x] HUD debug (alur Performance -> DDA -> Parameter -> Gameplay), tombol demo, game loop antar level
 - [x] Benang berbasis jalur (terurai mengikuti jejak, tergulung saat mundur), pickup gulungan benang
 - [x] Benang sebagai alat wajib: anggaran ketat, chunk ayun wajib, tarik peti untuk pijakan, peringatan benang menipis
@@ -261,8 +263,12 @@ tidak berantai). Penerima yang sedang bertempur mengabaikannya. Pada difficulty 
 yang dilaporkan (Investigate); pada difficulty tinggi penerima menuju sisi pemain yang berlawanan dari pemanggil
 (Flank, warna toska), lalu menyerang bila pemain terjepit. Setiap alert memunculkan pesan di layar.
 
-Perception: penglihatan jauh ke arah hadap dan pendek ke belakang (40%), serta pendengaran getaran benang saat
-pemain berayun atau benangnya tegang. Setelah menyerang, Penjaga memilih mundur atau terus menekan berdasarkan
+Perception: penglihatan jauh ke arah hadap dan pendek ke belakang (40%) yang harus lolos **Line of Sight**, serta
+pendengaran getaran benang saat pemain berayun atau benangnya tegang (suara tidak butuh Line of Sight). Urutan uji
+penglihatan: tinggi dan area platform, jarak sesuai arah pandang, lalu raycast dari mata Penjaga ke pemain
+(`Perception2D`). Pilar platform dan peti tarik menghalangi, jadi pemain bisa bersembunyi di balik peti atau di
+platform yang lebih tinggi. HUD debug menampilkan `lihat YA / TERHALANG / tidak` untuk tiap Penjaga.
+Setelah menyerang, Penjaga memilih mundur atau terus menekan berdasarkan
 peluang dari profil DDA. Label di atas kepala dan HUD debug menampilkan state beserta alasan keputusannya
 (misal "kehilangan jejak, cek posisi terakhir").
 
@@ -284,6 +290,23 @@ Gigitan dibatasi agar panjang benang tidak turun di bawah batas dari profil, seh
 bisa ditempuh. HUD debug menampilkan skor keempat aksi untuk Ngengat terdekat. Setiap gigitan memicu
 `AIEvents.ThreadBitten` yang bisa dibaca DDA.
 
+**Gerak Ngengat** dipisah dari keputusan: aksi terpilih hanya menentukan titik tujuan, lalu dua lapis berikut
+menggerakkannya.
+
+1. **Navigation (A\*)**: `NavGrid2D` membagi bidang XY menjadi sel 0,5 unit. Sel terhalang bila menyentuh pilar
+   platform atau peti (ditambah jarak aman 0,15). Status sel ditanyakan ke physics saat pertama dibutuhkan, disimpan
+   1,5 detik (agar peti yang ditarik ikut terbaca), dan dikosongkan saat level dibangun ulang. A\* memakai 8 arah,
+   heuristik octile, `f(n) = g(n) + h(n)`, diagonal tidak memotong sudut, lalu jalur dirapikan dengan string pulling.
+   Bila tujuan langsung terlihat, A\* tidak dijalankan; bila tujuan di dalam pilar, dipakai sel bebas terdekat; bila
+   batas 1200 node habis, Ngengat mengikuti jalur parsial ke node terdekat dengan tujuan. Jalur dicari ulang tiap
+   0,3 detik atau saat tujuan bergeser lebih dari 0,75 unit.
+2. **Steering**: `Steering2D` memberi gaya Seek ke waypoint antara, Arrive (melambat dalam 1,2 unit) ke waypoint
+   terakhir, dan Separation dari Ngengat lain (radius 1,4, bobot 1,5). Gaya dibatasi `maxForce`, jadi Ngengat
+   berbelok dan mengerem dengan inersia. Langkah yang akan masuk sel terhalang digeser sepanjang dinding.
+
+HUD debug menampilkan hasil A\* terakhir (`langsung`, atau jumlah node dan waypoint, `parsial` bila terpotong) dan
+kecepatan Ngengat terdekat.
+
 **Melawan Ngengat:** sentuh atau lompat ke Ngengat untuk menjatuhkannya (KO). Ngengat jatuh berputar lalu hilang
 sampai level dibangun ulang, dan benang yang dicurinya sejak checkpoint terakhir dikembalikan. Saat sulit, Ngengat
 menghindar bila pemain bergerak cepat ke arahnya dari jarak 2,5 unit, jadi pemain perlu menunggu Ngengat lengah,
@@ -296,7 +319,8 @@ benang yang diputus membuat pemain terlepas dari jangkar, sehingga bisa jatuh ke
 pada jangkar baru hasil PCG (kecuali chunk tutorial ayun).
 
 - **Patrol / Ambush:** berpatroli di atas jangkar, atau pada difficulty tinggi diam menunggu di samping jangkar.
-- **Stalk:** pemain terlihat; Gunting condong ke posisi terakhir pemain. Saat sulit, Gunting membaca jangkar yang
+- **Stalk:** pemain terlihat (dalam jarak deteksi dan lolos Line of Sight); Gunting condong ke posisi terakhir
+  pemain. Saat sulit, Gunting membaca jangkar yang
   sedang dibidik pemain (jangkar tersorot) dan pindah lebih dulu ke posisi ambush.
 - **Strike:** pemain berayun di wilayahnya (radius 6). Gunting terbang ke tengah tali, ancang-ancang dengan bilah
   terbuka lebar dan berkedip putih-merah, lalu memotong bila tali masih terjangkau.
@@ -310,6 +334,18 @@ Cara lolos: lepas ayunan (lepas Shift/J atau Space) sebelum ancang-ancang selesa
 bergerak keluar jangkauan potong, atau tendang Gunting sebelum mengait jangkar. Untuk pengujian, centang
 `forceScissors` pada komponen `EnemySpawner` di `GameDirector` lalu tekan F6. Setiap potongan memicu
 `AIEvents.ThreadCut`.
+
+### Garis Debug AI
+
+Gizmos hanya terlihat di Scene view, jadi `AIDebugLines` menggambar garis yang sama di Game view selama HUD debug
+tampil (F1). Garis digambar di atas semua objek:
+
+| Warna | Arti |
+|---|---|
+| Hijau | Line of Sight Penjaga/Gunting ke pemain, pemain terlihat |
+| Merah | Line of Sight terhalang, garis berhenti di titik tabrakan |
+| Cyan (oranye bila parsial) | Jalur A\* Ngengat; kotak = waypoint yang sedang dituju |
+| Kuning | Vektor kecepatan hasil steering Ngengat |
 
 ## HUD Pemain
 

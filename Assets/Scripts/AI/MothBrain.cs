@@ -24,6 +24,11 @@ namespace Untai.AI
     ///
     /// Perlawanan: ngengat hanya mengincar benang di dekat pemain. Pemain yang menyentuh ngengat
     /// menjatuhkannya (KO) dan mendapat kembali benang yang dicuri sejak checkpoint terakhir.
+    ///
+    /// Gerak (dipisah dari keputusan): aksi terpilih menentukan titik tujuan, lalu
+    ///   Navigation : A* pada NavGrid2D mencari jalur memutari pilar platform dan peti.
+    ///   Steering   : Seek ke waypoint, Arrive di waypoint terakhir, Separation antar-ngengat,
+    ///                dijumlah lalu dibatasi maxForce (gerak berinersia, bukan teleport per frame).
     /// </summary>
     public class MothBrain : MonoBehaviour
     {
@@ -45,6 +50,20 @@ namespace Untai.AI
         public float maxDistFromPlayer = 6f;
         [Tooltip("Jarak pemain yang memicu menghindar (bila profil DDA mengizinkan).")]
         public float dodgeRange = 2.5f;
+        [Tooltip("Jarak ke titik benang yang cukup untuk menggigit.")]
+        public float biteReach = 0.55f;
+
+        [Header("Navigasi & steering")]
+        [Tooltip("Batas gaya kemudi (percepatan maksimum).")]
+        public float maxForce = 14f;
+        [Tooltip("Arrive: mulai melambat dalam radius ini dari waypoint terakhir.")]
+        public float slowRadius = 1.2f;
+        [Tooltip("Waypoint dianggap tercapai dalam radius ini.")]
+        public float waypointRadius = 0.45f;
+        public float separationRadius = 1.4f;
+        public float separationWeight = 1.5f;
+        [Tooltip("Jeda minimum antar pencarian A*.")]
+        public float repathInterval = 0.3f;
 
         public int Id { get; private set; }
         public MothAction Action { get; private set; } = MothAction.Wander;
@@ -58,6 +77,28 @@ namespace Untai.AI
         public static int TotalDefeated { get; private set; }
         public PlayerHealth Target { get; set; }
         public Vector3 Nest => _nest;
+
+        /// <summary>Kecepatan hasil steering.</summary>
+        public Vector2 Velocity => _velocity;
+        /// <summary>Titik tujuan aksi sekarang (sebelum pathfinding).</summary>
+        public Vector3 Goal => _goal;
+        /// <summary>Jalur A* terakhir (tanpa titik awal) dan indeks waypoint yang sedang dituju.</summary>
+        public IReadOnlyList<Vector3> Path => _path;
+        public int PathIndex => _pathIndex;
+        /// <summary>Node yang dikembangkan A* terakhir; 0 berarti tujuan langsung terlihat.</summary>
+        public int PathExpanded { get; private set; }
+        /// <summary>A* kehabisan batas node: jalur menuju node terdekat dengan tujuan.</summary>
+        public bool PathPartial { get; private set; }
+        /// <summary>Tidak ada langkah yang bisa diambil (ngengat melayang di tempat).</summary>
+        public bool PathFailed { get; private set; }
+
+        Vector2 _velocity;
+        Vector3 _goal;
+        readonly List<Vector3> _path = new List<Vector3>(32);
+        int _pathIndex;
+        Vector3 _pathGoal;
+        float _nextRepath;
+        static readonly Vector2[] s_Neighbors = new Vector2[16];
 
         static readonly Color WanderColor = new Color(0.75f, 0.65f, 0.95f);
         static readonly Color EatColor = new Color(1f, 0.35f, 0.7f);
@@ -310,7 +351,7 @@ namespace Untai.AI
                     if (!_hasThreadTarget) { goal = pos; break; }
                     goal = _threadTarget + Vector3.up * 0.2f;
                     speed *= 1.2f;
-                    if (Vector2.Distance(pos, goal) < 0.45f) Bite();
+                    if (Vector2.Distance(pos, goal) < biteReach) Bite();
                     break;
 
                 case MothAction.Flee:
@@ -335,11 +376,73 @@ namespace Untai.AI
                     speed *= 0.6f;
                     break;
             }
+            goal.z = 0f;
+            _goal = goal;
 
-            Vector3 next = Vector3.MoveTowards(pos, goal, speed * dt);
+            Vector3 waypoint = Navigate(pos, goal, out bool lastWaypoint);
+            Vector3 next = Steer(pos, waypoint, lastWaypoint, speed, dt);
             next.y += Mathf.Sin(Time.time * 6f + _phase) * 0.15f * dt; // bergoyang saat terbang
             next.z = 0f;
             transform.position = next;
+        }
+
+        /// <summary>
+        /// Navigation: cari ulang jalur A* secara berkala atau bila tujuan bergeser jauh, lalu
+        /// kembalikan waypoint yang sedang dituju. Bila tujuan langsung terlihat, jalur berisi satu
+        /// titik dan tujuan yang bergerak (misal wander) diikuti langsung.
+        /// </summary>
+        Vector3 Navigate(Vector3 pos, Vector3 goal, out bool lastWaypoint)
+        {
+            if (Time.time >= _nextRepath || (goal - _pathGoal).sqrMagnitude > 0.75f * 0.75f)
+            {
+                _nextRepath = Time.time + repathInterval;
+                _pathGoal = goal;
+                PathFailed = !NavGrid2D.FindPath(pos, goal, _path, out bool partial);
+                PathPartial = partial;
+                PathExpanded = NavGrid2D.LastExpanded;
+                _pathIndex = 0;
+            }
+
+            lastWaypoint = true;
+            if (PathFailed || _path.Count == 0) return pos; // tidak ada jalan: melayang di tempat
+
+            while (_pathIndex < _path.Count - 1 && Vector2.Distance(pos, _path[_pathIndex]) < waypointRadius)
+                _pathIndex++;
+            lastWaypoint = _pathIndex == _path.Count - 1;
+            if (lastWaypoint && _path.Count == 1 && !PathPartial && PathExpanded == 0) return goal;
+            return _path[_pathIndex];
+        }
+
+        /// <summary>
+        /// Steering: Seek ke waypoint antara, Arrive ke waypoint terakhir, ditambah Separation dari
+        /// ngengat lain. Langkah yang akan masuk ke sel terhalang digeser sepanjang dinding.
+        /// </summary>
+        Vector3 Steer(Vector3 pos, Vector3 waypoint, bool lastWaypoint, float speed, float dt)
+        {
+            Vector2 p = pos;
+            Vector2 force = lastWaypoint
+                ? Steering2D.Arrive(p, _velocity, waypoint, speed, slowRadius)
+                : Steering2D.Seek(p, _velocity, waypoint, speed);
+
+            int n = 0;
+            for (int i = 0; i < All.Count && n < s_Neighbors.Length; i++)
+            {
+                if (All[i] != this) s_Neighbors[n++] = All[i].transform.position;
+            }
+            force += separationWeight * Steering2D.Separation(p, _velocity, s_Neighbors, n, separationRadius, speed);
+
+            _velocity = Steering2D.Integrate(_velocity, force, maxForce, speed, dt);
+            Vector3 next = pos + (Vector3)(_velocity * dt);
+
+            if (NavGrid2D.IsBlocked(next) && !NavGrid2D.IsBlocked(pos))
+            {
+                var slideX = new Vector3(next.x, pos.y, 0f);
+                var slideY = new Vector3(pos.x, next.y, 0f);
+                if (!NavGrid2D.IsBlocked(slideX)) { next = slideX; _velocity.y = 0f; }
+                else if (!NavGrid2D.IsBlocked(slideY)) { next = slideY; _velocity.x = 0f; }
+                else { next = pos; _velocity = Vector2.zero; }
+            }
+            return next;
         }
 
         void Bite()
@@ -431,8 +534,19 @@ namespace Untai.AI
             if (Action == MothAction.EatThread && _hasThreadTarget)
             {
                 Gizmos.color = EatColor;
-                Gizmos.DrawLine(transform.position, _threadTarget);
+                Gizmos.DrawWireSphere(_threadTarget, 0.15f);
             }
+            // Jalur A* (cyan), waypoint aktif, dan vektor kecepatan steering (kuning).
+            Vector3 from = transform.position;
+            Gizmos.color = Color.cyan;
+            for (int i = _pathIndex; i < _path.Count; i++)
+            {
+                Gizmos.DrawLine(from, _path[i]);
+                Gizmos.DrawWireCube(_path[i], Vector3.one * (i == _pathIndex ? 0.25f : 0.12f));
+                from = _path[i];
+            }
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawLine(transform.position, transform.position + (Vector3)_velocity * 0.5f);
         }
     }
 }

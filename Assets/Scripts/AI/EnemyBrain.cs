@@ -13,8 +13,9 @@ namespace Untai.AI
     ///   Tenang  : Patrol, Return
     ///   Waspada : Investigate (memeriksa posisi terakhir pemain dari memory)
     ///   Tempur  : Chase, Flank (mengapit atas panggilan rekan), Attack, Retreat
-    /// Perception: penglihatan depan (jauh) dan belakang (pendek), serta "pendengaran" getaran
-    /// benang saat pemain berayun atau benang tegang. Memory: posisi terakhir pemain terlihat.
+    /// Perception: penglihatan depan (jauh) dan belakang (pendek) yang harus lolos Line of Sight
+    /// (pilar platform dan peti menghalangi), serta "pendengaran" getaran benang saat pemain berayun
+    /// atau benang tegang (suara tidak butuh Line of Sight). Memory: posisi terakhir pemain terlihat.
     /// Taktik kelompok: Penjaga yang melihat pemain memanggil rekan di sekitarnya. Rekan memeriksa
     /// lokasi (Investigate), atau pada difficulty tinggi mengapit dari sisi berlawanan (Flank).
     /// Keputusan dipengaruhi AIProfile dari DDA: peluang mundur, prediksi arah pemain, kemampuan
@@ -61,6 +62,17 @@ namespace Untai.AI
         public AIProfile Profile { get; private set; }
         /// <summary>Posisi X terakhir pemain yang diketahui (memory).</summary>
         public float LastKnownX { get; private set; }
+        /// <summary>Hasil persepsi penglihatan frame ini (untuk HUD dan garis debug).</summary>
+        public bool SeesTarget { get; private set; }
+        /// <summary>Pemain dalam jarak dan arah pandang, tetapi Line of Sight terhalang.</summary>
+        public bool SightBlocked { get; private set; }
+        /// <summary>Titik tabrakan raycast Line of Sight saat terhalang.</summary>
+        public Vector3 SightBlockPoint { get; private set; }
+        /// <summary>Titik asal raycast penglihatan (setinggi visor).</summary>
+        public Vector3 Eye => transform.position + Vector3.up * eyeHeight;
+
+        [Tooltip("Tinggi mata (asal raycast Line of Sight) dari pivot.")]
+        public float eyeHeight = 0.25f;
 
         [Header("Tampilan (diisi prefab)")]
         [Tooltip("Renderer tubuh yang berganti material sesuai state.")]
@@ -257,11 +269,13 @@ namespace Untai.AI
         }
 
         /// <summary>
-        /// Penglihatan: jauh ke arah hadap, pendek ke belakang, setinggi platform, dan pemain
-        /// berada di area platform.
+        /// Penglihatan, diuji berurutan: (1) pemain setinggi platform dan berada di area platform,
+        /// (2) jarak sesuai arah pandang (jauh ke depan, pendek ke belakang), (3) Line of Sight:
+        /// raycast dari mata ke pemain tidak terhalang pilar platform atau peti.
         /// </summary>
         bool CanSeeTarget()
         {
+            SightBlocked = false;
             if (Target == null) return false;
             Vector3 p = Target.transform.position;
             float dx = p.x - transform.position.x;
@@ -269,7 +283,15 @@ namespace Untai.AI
             if (Mathf.Abs(dy) > 2.5f || p.x < minX - 1.5f || p.x > maxX + 1.5f) return false;
             bool inFront = dx * _dir >= 0f;
             float range = inFront ? detectRange : detectRange * rearSightFactor;
-            return Mathf.Abs(dx) <= range;
+            if (Mathf.Abs(dx) > range) return false;
+
+            if (!Perception2D.HasLineOfSight(Eye, p, Target.transform, transform, out Vector3 block))
+            {
+                SightBlocked = true;
+                SightBlockPoint = block;
+                return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -303,6 +325,7 @@ namespace Untai.AI
             CacheTarget();
             float dt = Time.deltaTime;
             bool sees = CanSeeTarget();
+            SeesTarget = sees;
             if (sees)
             {
                 _lastSeen = Time.time;
@@ -516,10 +539,17 @@ namespace Untai.AI
             bodyRenderer.sharedMaterial = on ? Prims.Mat(Color.white) : Prims.MatOr(attackMaterial, AttackColor);
         }
 
-        // Gizmos: jarak lihat depan/belakang, jarak dengar, jarak serang, batas platform, dan memory.
+        // Gizmos: jarak lihat depan/belakang, Line of Sight, jarak dengar, jarak serang, batas platform, dan memory.
         void OnDrawGizmos()
         {
             Vector3 p = transform.position;
+            if (Target != null && (SeesTarget || SightBlocked))
+            {
+                // Hijau = terlihat; merah sampai titik tabrakan = terhalang.
+                Gizmos.color = SeesTarget ? Color.green : Color.red;
+                Gizmos.DrawLine(Eye, SeesTarget ? Target.transform.position : SightBlockPoint);
+                if (SightBlocked) Gizmos.DrawWireSphere(SightBlockPoint, 0.12f);
+            }
             Gizmos.color = StateColor(State);
             Gizmos.DrawLine(p, p + Vector3.right * _dir * detectRange);
             Gizmos.DrawLine(p, p - Vector3.right * _dir * detectRange * rearSightFactor);

@@ -81,6 +81,7 @@ namespace Untai.Core
             kill.killHeight = Level.killHeight;
 
             GetOrAdd<DebugTools.DebugHud>().thread = Thread;
+            GetOrAdd<DebugTools.AIDebugLines>(); // LOS dan jalur A* di Game view (ikut F1)
             // HUD pemain selalu tampil (F1 hanya menyembunyikan HUD debug).
             var hud = GetOrAdd<UI.PlayerHud>();
             hud.health = Health;
