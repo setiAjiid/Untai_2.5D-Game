@@ -83,6 +83,8 @@ namespace Untai.Core
         public void Open()
         {
             _director = GameDirector.Instance;
+            // Menu pause punya jedanya sendiri; tutup dulu sebelum membandingkan.
+            if (PauseMenu.IsPaused) return;
             if (IsOpen || _director == null || _director.Level == null || _director.Level.Chunks.Count == 0) return;
             IsOpen = true;
             _seed = _director.Level.Seed;
@@ -199,6 +201,8 @@ namespace Untai.Core
             Hide(_director.GetComponent<UI.PlayerHud>());
             Hide(_director.GetComponent<DebugTools.DebugHud>());
             Hide(_director.GetComponent<DebugTools.DemoHotkeys>());
+            // Esc tidak membuka menu pause selama perbandingan (keduanya memakai timeScale 0).
+            Hide(_director.GetComponent<PauseMenu>());
         }
 
         void Hide(Behaviour b)
