@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Untai.Core;
+using Untai.Data;
 using Untai.Player;
 using Untai.Thread;
 
@@ -129,16 +130,43 @@ namespace Untai.AI
 
         public static MothBrain Create(Vector3 nest, PlayerHealth target, Transform parent)
         {
-            var go = new GameObject("Moth");
-            go.transform.SetParent(parent, false);
-            go.transform.position = nest;
+            // Prefab dari PrefabLibrary bila ada (model Ngengat), selain itu primitif dari kode.
+            var prefab = PrefabLibrary.Get(l => l.moth);
+            var visual = prefab != null ? prefab.GetComponent<MothVisual>() : null;
+            GameObject go;
+            if (visual != null && visual.IsValid)
+            {
+                go = Prims.Spawn(prefab, nest, parent);
+                go.name = "Moth";
+                go.transform.rotation = Quaternion.identity;
+                visual = go.GetComponent<MothVisual>();
+            }
+            else
+            {
+                if (prefab != null)
+                    Debug.LogWarning("[Untai] Prefab moth tidak punya MothVisual lengkap, memakai primitif.");
+                visual = null;
+                go = new GameObject("Moth");
+                go.transform.SetParent(parent, false);
+                go.transform.position = nest;
+            }
+
             var m = go.AddComponent<MothBrain>();
-            m._body = Prims.Create(PrimitiveType.Sphere, "Body", nest, new Vector3(0.5f, 0.38f, 0.38f),
-                WanderColor, go.transform, false).GetComponent<Renderer>();
-            m._wingL = Prims.Create(PrimitiveType.Cube, "WingL", nest + new Vector3(-0.35f, 0.08f, 0f),
-                new Vector3(0.55f, 0.04f, 0.45f), new Color(0.9f, 0.85f, 1f), go.transform, false).transform;
-            m._wingR = Prims.Create(PrimitiveType.Cube, "WingR", nest + new Vector3(0.35f, 0.08f, 0f),
-                new Vector3(0.55f, 0.04f, 0.45f), new Color(0.9f, 0.85f, 1f), go.transform, false).transform;
+            if (visual != null)
+            {
+                m._body = visual.bodyRenderer;
+                m._wingL = visual.wingL;
+                m._wingR = visual.wingR;
+            }
+            else
+            {
+                m._body = Prims.Create(PrimitiveType.Sphere, "Body", nest, new Vector3(0.5f, 0.38f, 0.38f),
+                    WanderColor, go.transform, false).GetComponent<Renderer>();
+                m._wingL = Prims.Create(PrimitiveType.Cube, "WingL", nest + new Vector3(-0.35f, 0.08f, 0f),
+                    new Vector3(0.55f, 0.04f, 0.45f), new Color(0.9f, 0.85f, 1f), go.transform, false).transform;
+                m._wingR = Prims.Create(PrimitiveType.Cube, "WingR", nest + new Vector3(0.35f, 0.08f, 0f),
+                    new Vector3(0.55f, 0.04f, 0.45f), new Color(0.9f, 0.85f, 1f), go.transform, false).transform;
+            }
             m._label = Prims.Label("", nest + Vector3.up * 0.9f, go.transform, WanderColor, 0.05f);
             m._nest = nest;
             m.Target = target;

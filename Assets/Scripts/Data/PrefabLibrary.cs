@@ -18,6 +18,8 @@ namespace Untai.Data
         public GameObject enemy;
         [Tooltip("Gunting penjaga jangkar; butuh ScissorsVisual. Kosong = primitif dari kode.")]
         public GameObject scissors;
+        [Tooltip("Ngengat pemakan benang; butuh MothVisual. Kosong = primitif dari kode.")]
+        public GameObject moth;
 
         [Header("Level")]
         [Tooltip("Kubus 1x1x1; skala dan posisi ditentukan data chunk.")]
