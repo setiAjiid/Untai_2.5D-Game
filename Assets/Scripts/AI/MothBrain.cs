@@ -1,0 +1,344 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Untai.Core;
+using Untai.Player;
+using Untai.Thread;
+
+namespace Untai.AI
+{
+    public enum MothAction { Wander, EatThread, Flee, ReturnNest }
+
+    /// <summary>
+    /// Ngengat: musuh terbang dengan Utility AI. Ngengat tidak menyerang pemain, tetapi
+    /// menggigit benang sehingga panjang benang maksimum berkurang.
+    ///
+    /// Setiap 0,15 detik keempat aksi dinilai (0..1) dan skor tertinggi dipilih:
+    ///   Wander     : konstan rendah, melayang di sekitar sarang.
+    ///   EatThread  : lapar x kedekatan titik benang x keberanian (+ bonus benang bergetar saat sulit).
+    ///   Flee       : kedekatan pemain x rasa takut (tinggi saat mudah), atau baru dihalau/kenyang.
+    ///   ReturnNest : makin tinggi makin jauh dari sarang.
+    /// Aksi yang sedang berjalan mendapat bonus kecil (histeresis) agar tidak berganti-ganti.
+    /// Keberanian, rasa takut, besar gigitan, dan ketertarikan pada ayunan berasal dari AIProfile (DDA).
+    /// </summary>
+    public class MothBrain : MonoBehaviour
+    {
+        public static readonly List<MothBrain> All = new List<MothBrain>();
+        static int s_NextId;
+
+        public const int ActionCount = 4;
+
+        [Header("Gerak")]
+        public float flySpeed = 2.6f;
+        public float senseRange = 7f;
+        public float fleeRange = 4f;
+        public float leash = 6f;
+        public float biteCooldown = 4f;
+        public float thinkInterval = 0.15f;
+        public float hysteresis = 0.08f;
+        public float wanderScore = 0.2f;
+
+        public int Id { get; private set; }
+        public MothAction Action { get; private set; } = MothAction.Wander;
+        /// <summary>Skor utility terakhir per aksi (indeks = (int)MothAction).</summary>
+        public readonly float[] Scores = new float[ActionCount];
+        public string LastDecision { get; private set; } = "melayang di sarang";
+        public int Bites { get; private set; }
+        public PlayerHealth Target { get; set; }
+        public Vector3 Nest => _nest;
+
+        static readonly Color WanderColor = new Color(0.75f, 0.65f, 0.95f);
+        static readonly Color EatColor = new Color(1f, 0.35f, 0.7f);
+        static readonly Color FleeColor = new Color(0.6f, 0.95f, 1f);
+        static readonly Color ReturnColor = new Color(0.55f, 0.55f, 0.75f);
+
+        Vector3 _nest;
+        float _lastBite = -100f;
+        float _scaredUntil;
+        float _nextThink;
+        bool _hasThreadTarget;
+        Vector3 _threadTarget;
+        AIProfile _profile;
+        float _phase;
+
+        Renderer _body;
+        Transform _wingL, _wingR;
+        TextMesh _label;
+
+        PlayerHealth _cachedTarget;
+        ThreadController _thread;
+        ThreadSwing _swing;
+
+        public static MothBrain Create(Vector3 nest, PlayerHealth target, Transform parent)
+        {
+            var go = new GameObject("Moth");
+            go.transform.SetParent(parent, false);
+            go.transform.position = nest;
+            var m = go.AddComponent<MothBrain>();
+            m._body = Prims.Create(PrimitiveType.Sphere, "Body", nest, new Vector3(0.5f, 0.38f, 0.38f),
+                WanderColor, go.transform, false).GetComponent<Renderer>();
+            m._wingL = Prims.Create(PrimitiveType.Cube, "WingL", nest + new Vector3(-0.35f, 0.08f, 0f),
+                new Vector3(0.55f, 0.04f, 0.45f), new Color(0.9f, 0.85f, 1f), go.transform, false).transform;
+            m._wingR = Prims.Create(PrimitiveType.Cube, "WingR", nest + new Vector3(0.35f, 0.08f, 0f),
+                new Vector3(0.55f, 0.04f, 0.45f), new Color(0.9f, 0.85f, 1f), go.transform, false).transform;
+            m._label = Prims.Label("", nest + Vector3.up * 0.9f, go.transform, WanderColor, 0.05f);
+            m._nest = nest;
+            m.Target = target;
+            m.Id = ++s_NextId;
+            m._phase = m.Id * 1.37f;
+            m.ApplyProfile();
+            m.SetAction(MothAction.Wander, "melayang di sarang");
+            return m;
+        }
+
+        void OnEnable()
+        {
+            All.Add(this);
+            Data.GameplayParameters.Changed += ApplyProfile;
+        }
+
+        void OnDisable()
+        {
+            All.Remove(this);
+            Data.GameplayParameters.Changed -= ApplyProfile;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+            s_NextId = 0;
+        }
+
+        void ApplyProfile()
+        {
+            _profile = AIProfile.Current;
+            flySpeed = Mathf.Lerp(2.2f, 3.6f, _profile.aggression);
+        }
+
+        public static string ActionLabel(MothAction a)
+        {
+            switch (a)
+            {
+                case MothAction.Wander: return "WANDER";
+                case MothAction.EatThread: return "MAKAN BENANG";
+                case MothAction.Flee: return "KABUR";
+                default: return "PULANG";
+            }
+        }
+
+        public static Color ActionColor(MothAction a)
+        {
+            switch (a)
+            {
+                case MothAction.Wander: return WanderColor;
+                case MothAction.EatThread: return EatColor;
+                case MothAction.Flee: return FleeColor;
+                default: return ReturnColor;
+            }
+        }
+
+        void SetAction(MothAction a, string reason)
+        {
+            Action = a;
+            LastDecision = reason;
+            if (_body != null) _body.sharedMaterial = Prims.Mat(ActionColor(a));
+            if (_label != null)
+            {
+                _label.text = "M" + Id + " " + ActionLabel(a);
+                _label.color = ActionColor(a);
+            }
+        }
+
+        void CacheTarget()
+        {
+            if (Target == _cachedTarget) return;
+            _cachedTarget = Target;
+            _thread = Target != null ? Target.GetComponent<ThreadController>() : null;
+            _swing = Target != null ? Target.GetComponent<ThreadSwing>() : null;
+        }
+
+        void Update()
+        {
+            CacheTarget();
+            Vector3 pos = transform.position;
+
+            // Pemain menyentuh ngengat = dihalau.
+            if (Target != null && Vector2.Distance(pos, Target.transform.position) < 0.9f && Time.time >= _scaredUntil)
+                _scaredUntil = Time.time + 2.5f;
+
+            if (Time.time >= _nextThink)
+            {
+                _nextThink = Time.time + thinkInterval;
+                Think(pos);
+            }
+
+            Act(pos, Time.deltaTime);
+            Flap();
+        }
+
+        // ---------- Utility AI ----------
+
+        /// <summary>Hitung skor tiap aksi lalu pilih yang tertinggi (dengan histeresis).</summary>
+        void Think(Vector3 pos)
+        {
+            float now = Time.time;
+            _hasThreadTarget = FindThreadPoint(pos, out _threadTarget, out float threadDist);
+
+            float hunger = Mathf.Clamp01((now - _lastBite) / biteCooldown);
+            float threadProx = _hasThreadTarget ? 1f - threadDist / senseRange : 0f;
+            bool canBite = CanBite();
+            float vibration = 0f;
+            if (_swing != null && _swing.IsSwinging) vibration = 1f;
+            else if (_thread != null && _thread.IsTaut) vibration = 0.6f;
+
+            float eat = canBite ? threadProx * hunger * _profile.mothBravery : 0f;
+            if (canBite && _profile.mothTargetsSwing) eat += 0.35f * vibration * threadProx * hunger;
+
+            float playerDist = Target != null ? Vector2.Distance(pos, Target.transform.position) : 999f;
+            float fear = Mathf.Clamp01(1f - playerDist / fleeRange);
+            float flee = fear * _profile.mothFear;
+            if (now < _scaredUntil) flee = Mathf.Max(flee, 0.9f);
+
+            float fromNest = Vector2.Distance(pos, _nest);
+            float home = Mathf.Clamp01((fromNest - leash * 0.5f) / leash);
+
+            Scores[(int)MothAction.Wander] = wanderScore;
+            Scores[(int)MothAction.EatThread] = Mathf.Clamp01(eat);
+            Scores[(int)MothAction.Flee] = Mathf.Clamp01(flee);
+            Scores[(int)MothAction.ReturnNest] = home;
+
+            int best = (int)Action;
+            float bestScore = Scores[best] + hysteresis;
+            for (int i = 0; i < ActionCount; i++)
+            {
+                if (Scores[i] > bestScore) { best = i; bestScore = Scores[i]; }
+            }
+            if (best != (int)Action) SetAction((MothAction)best, Reason((MothAction)best, vibration, now));
+        }
+
+        string Reason(MothAction a, float vibration, float now)
+        {
+            switch (a)
+            {
+                case MothAction.EatThread:
+                    return vibration > 0.5f && _profile.mothTargetsSwing ? "benang bergetar, incar benang" : "lapar, ada benang dekat";
+                case MothAction.Flee:
+                    return now < _scaredUntil ? "dihalau / kenyang, menjauh" : "pemain terlalu dekat";
+                case MothAction.ReturnNest:
+                    return "terlalu jauh dari sarang";
+                default:
+                    return "tidak ada yang menarik";
+            }
+        }
+
+        /// <summary>Titik benang terdekat (jejak pemain) dalam jangkauan indera.</summary>
+        bool FindThreadPoint(Vector3 pos, out Vector3 point, out float dist)
+        {
+            point = Vector3.zero;
+            dist = senseRange;
+            if (_thread == null || _thread.TrailCount < 2) return false;
+            bool found = false;
+            float bestSqr = senseRange * senseRange;
+            int n = _thread.TrailCount;
+            for (int i = 1; i < n; i += 2)
+            {
+                Vector3 p = _thread.GetTrailPoint(i);
+                float d = ((Vector2)(p - pos)).sqrMagnitude;
+                if (d < bestSqr) { bestSqr = d; point = p; found = true; }
+            }
+            if (found) dist = Mathf.Sqrt(bestSqr);
+            return found;
+        }
+
+        /// <summary>
+        /// Gigitan hanya boleh bila panjang benang tidak turun di bawah batas (rasio dari panjang
+        /// dasar DDA), supaya jarak checkpoint hasil PCG tetap bisa ditempuh.
+        /// </summary>
+        bool CanBite()
+        {
+            if (_thread == null) return false;
+            float floor = Data.GameplayParameters.Active.threadLength * _profile.mothFloorRatio;
+            return _thread.maxLength - _profile.mothBite >= floor;
+        }
+
+        // ---------- Aksi ----------
+
+        void Act(Vector3 pos, float dt)
+        {
+            Vector3 goal;
+            float speed = flySpeed;
+            switch (Action)
+            {
+                case MothAction.EatThread:
+                    if (!_hasThreadTarget) { goal = pos; break; }
+                    goal = _threadTarget + Vector3.up * 0.2f;
+                    speed *= 1.2f;
+                    if (Vector2.Distance(pos, goal) < 0.45f) Bite();
+                    break;
+
+                case MothAction.Flee:
+                {
+                    Vector3 away = Target != null ? (Vector3)((Vector2)(pos - Target.transform.position)).normalized : Vector3.up;
+                    away += Vector3.up * 0.6f;
+                    goal = pos + away.normalized * 2f;
+                    // Jangan kabur terlalu jauh dari sarang.
+                    Vector3 off = goal - _nest;
+                    if (off.magnitude > leash * 1.5f) goal = _nest + off.normalized * leash * 1.5f;
+                    speed *= 1.4f;
+                    break;
+                }
+
+                case MothAction.ReturnNest:
+                    goal = _nest;
+                    break;
+
+                default:
+                    float t = Time.time * 0.8f + _phase;
+                    goal = _nest + new Vector3(Mathf.Sin(t) * 2f, Mathf.Sin(t * 1.7f) * 0.6f, 0f);
+                    speed *= 0.6f;
+                    break;
+            }
+
+            Vector3 next = Vector3.MoveTowards(pos, goal, speed * dt);
+            next.y += Mathf.Sin(Time.time * 6f + _phase) * 0.15f * dt; // bergoyang saat terbang
+            next.z = 0f;
+            transform.position = next;
+        }
+
+        void Bite()
+        {
+            if (!CanBite()) return;
+            float amount = _profile.mothBite;
+            _thread.AddLength(-amount);
+            _lastBite = Time.time;
+            _scaredUntil = Time.time + 1.5f; // kenyang, menjauh sebentar
+            Bites++;
+            AIEvents.RaiseThreadBitten(amount);
+            SetAction(MothAction.Flee, "menggigit benang -" + amount.ToString("0.0"));
+            var director = GameDirector.Instance;
+            if (director != null) director.Flash("Ngengat menggigit benang! -" + amount.ToString("0.0"));
+        }
+
+        void Flap()
+        {
+            if (_wingL == null || _wingR == null) return;
+            float rate = Action == MothAction.Wander ? 14f : 24f;
+            float a = Mathf.Sin(Time.time * rate + _phase) * 35f;
+            _wingL.localRotation = Quaternion.Euler(0f, 0f, a);
+            _wingR.localRotation = Quaternion.Euler(0f, 0f, -a);
+        }
+
+        void OnDrawGizmos()
+        {
+            Gizmos.color = ActionColor(Action);
+            Gizmos.DrawWireSphere(transform.position, senseRange);
+            Gizmos.color = new Color(1f, 1f, 1f, 0.4f);
+            Gizmos.DrawWireSphere(_nest, 0.3f);
+            if (Action == MothAction.EatThread && _hasThreadTarget)
+            {
+                Gizmos.color = EatColor;
+                Gizmos.DrawLine(transform.position, _threadTarget);
+            }
+        }
+    }
+}
