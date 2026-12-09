@@ -80,6 +80,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model pemain **Gelendong** (kumparan kayu ber-rig) dengan animasi Idle, Run, Jump, Fall, Land, Swing
 - [x] Model **Penjaga** (bantal jarum ber-rig) dengan animasi Walk, Run, Look, AttackWindup, AttackLunge, Retreat
 - [x] Model **Gunting** (gunting jahit berwajah kancing) dengan bilah yang dibuka-tutup kode
+- [x] Model **Ngengat** (pompom flanel bersayap kain) dengan sayap yang dikepakkan kode
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -143,6 +144,7 @@ Sebagian besar pengaturan sudah otomatis. Yang masih perlu dilakukan sendiri:
 
 ```
 Assets/Prefabs/Characters/  Player.prefab   Enemy.prefab    Scissors.prefab (dibuat menu Setup Gunting Model)
+                            Moth.prefab (dibuat menu Setup Ngengat Model)
 Assets/Prefabs/Level/       Platform.prefab Checkpoint.prefab Goal.prefab Trap.prefab KillZone.prefab PullCrate.prefab
 Assets/Prefabs/Thread/      Anchor.prefab   ThreadPickup.prefab
 Assets/Data/Resources/Untai/PrefabLibrary.asset   (referensi semua prefab + ukuran dasar platform)
@@ -282,6 +284,49 @@ Assets/Prefabs/Characters/Scissors.prefab        dibuat oleh menu setup
   bilahnya. `ScissorsBrain.Create` mengambil referensi dari sini.
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/gunting_build.py -- <root proyek>`.
+  Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
+  Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
+
+## Model Ngengat (Pompom Flanel)
+
+Ngengat berupa pompom flanel bulat berbulu dengan mata hitam besar berkilat, kelopak miring yang membuatnya
+tampak nakal, seringai miring dengan dua gigi tonggos, dan seutas benang oranye curian yang menjuntai dari
+mulutnya. Sayapnya potongan flanel krem dan karamel berjahit jelujur, dengan kancing kayu yang dijahit silang
+benang oranye sebagai "mata" sayap; sayap belakang kiri bekas tergigit. Antena berbulu dan empat kaki kecil
+menjuntai di bawah badan. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Ngengat.blend                        sumber model (di luar Assets)
+Art/Blender/scripts/ngengat_build.py             skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/ngengat_preview.png          render preview (sayap naik, sayap turun, serong)
+Assets/Art/Characters/Ngengat/Ngengat.fbx        hasil ekspor untuk Unity
+Assets/Prefabs/Characters/Moth.prefab            dibuat oleh menu setup
+```
+
+- **Ukuran:** badan sekitar 0,49 x 0,50 unit (tebal 0,42), bentang sayap sekitar 1,32 unit saat netral, tinggi
+  dari ujung benang sampai ujung antena sekitar 0,70 (y -0,32 sampai +0,38). Kira-kira sebesar primitif lama
+  (badan 0,5, bentang 1,25), dan label aksi di y +0,9 tetap di atas antena.
+- **Pivot:** pusat badan di origin, sama dengan bola primitif lama, jadi posisi sarang dan jarak sentuh 0,9
+  tidak berubah. Ngengat tidak punya collider.
+- **Struktur:** statis, tanpa armature. `Body` (badan pompom), `Face` (mata, mulut, gigi, benang), `Antennae`,
+  `Legs`, `WingL`, dan `WingR` adalah objek terpisah di bawah `Model`. Sayap terbentang di bidang XY (menghadap
+  kamera) dengan pivot tepat di pangkal sayap, di belakang badan (x ±0,10, y +0,03, z +0,075 dalam koordinat
+  Unity), rotasi lokal identitas saat netral. `MothBrain.Flap` tetap memutar sayap dengan `Euler(0, 0, ±a)`
+  sehingga kepakan terlihat penuh dari kamera.
+- **Warna aksi:** renderer `Body` hanya berisi badan berbulu (satu slot material), sehingga `sharedMaterial` per
+  aksi (Wander, Makan benang, Kabur, Pulang) dan warna KO mewarnai seluruh pompom. Wajah, antena, kaki, dan sayap
+  tetap netral.
+- **Pemasangan:** jalankan menu **Untai > Setup Ngengat Model**. Menu ini:
+  - mengatur impor FBX (statis, tanpa animasi, `bakeAxisConversion`);
+  - membuat `Moth.prefab` berisi `MothVisual` dan child `Model` (tanpa rotasi; FBX sudah menghadap kamera);
+  - mengisi slot `moth` di `PrefabLibrary`.
+
+  Aman diulang setelah ekspor ulang. Bila slot kosong atau prefab tidak lengkap, `MothBrain.Create` kembali
+  membuat bola dan dua kubus seperti sebelumnya.
+- **`MothVisual`:** komponen di root prefab yang menyimpan `bodyRenderer`, `wingL`, dan `wingR`.
+  `MothBrain.Create` mengambil referensi dari sini.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/ngengat_build.py -- <root proyek>`.
   Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
   Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
 
