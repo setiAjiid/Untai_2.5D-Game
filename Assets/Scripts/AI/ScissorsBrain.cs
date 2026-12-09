@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Untai.Core;
+using Untai.Data;
 using Untai.Player;
 using Untai.Thread;
 
@@ -93,22 +94,50 @@ namespace Untai.AI
         {
             Vector3 pos = anchor.transform.position + Vector3.up * 1.1f;
             pos.z = 0f;
-            var go = new GameObject("Scissors");
-            go.transform.SetParent(parent, false);
-            go.transform.position = pos;
+            // Prefab dari PrefabLibrary bila ada (model Gunting), selain itu primitif dari kode.
+            var prefab = PrefabLibrary.Get(l => l.scissors);
+            var visual = prefab != null ? prefab.GetComponent<ScissorsVisual>() : null;
+            GameObject go;
+            if (visual != null && visual.IsValid)
+            {
+                go = Prims.Spawn(prefab, pos, parent);
+                go.name = "Scissors";
+                go.transform.rotation = Quaternion.identity;
+                visual = go.GetComponent<ScissorsVisual>();
+            }
+            else
+            {
+                if (prefab != null)
+                    Debug.LogWarning("[Untai] Prefab scissors tidak punya ScissorsVisual lengkap, memakai primitif.");
+                visual = null;
+                go = new GameObject("Scissors");
+                go.transform.SetParent(parent, false);
+                go.transform.position = pos;
+            }
+
             var s = go.AddComponent<ScissorsBrain>();
             s.Guarded = anchor;
             s.Target = target;
             s.Id = ++s_NextId;
             s._phase = s.Id * 2.1f;
 
-            Prims.Create(PrimitiveType.Sphere, "Pivot", pos, Vector3.one * 0.18f, new Color(0.2f, 0.2f, 0.2f), go.transform, false);
-            s._bladeA = Prims.Create(PrimitiveType.Cube, "BladeA", pos, new Vector3(0.95f, 0.09f, 0.09f), PatrolColor,
-                go.transform, false).transform;
-            s._bladeB = Prims.Create(PrimitiveType.Cube, "BladeB", pos, new Vector3(0.95f, 0.09f, 0.09f), PatrolColor,
-                go.transform, false).transform;
-            s._rendA = s._bladeA.GetComponent<Renderer>();
-            s._rendB = s._bladeB.GetComponent<Renderer>();
+            if (visual != null)
+            {
+                s._bladeA = visual.bladeA;
+                s._bladeB = visual.bladeB;
+                s._rendA = visual.bladeRendererA;
+                s._rendB = visual.bladeRendererB;
+            }
+            else
+            {
+                Prims.Create(PrimitiveType.Sphere, "Pivot", pos, Vector3.one * 0.18f, new Color(0.2f, 0.2f, 0.2f), go.transform, false);
+                s._bladeA = Prims.Create(PrimitiveType.Cube, "BladeA", pos, new Vector3(0.95f, 0.09f, 0.09f), PatrolColor,
+                    go.transform, false).transform;
+                s._bladeB = Prims.Create(PrimitiveType.Cube, "BladeB", pos, new Vector3(0.95f, 0.09f, 0.09f), PatrolColor,
+                    go.transform, false).transform;
+                s._rendA = s._bladeA.GetComponent<Renderer>();
+                s._rendB = s._bladeB.GetComponent<Renderer>();
+            }
             s._label = Prims.Label("", pos + Vector3.up * 0.8f, go.transform, PatrolColor, 0.05f);
 
             s.ApplyProfile();
