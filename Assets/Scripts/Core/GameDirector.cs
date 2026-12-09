@@ -1,6 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using Untai.Data;
 using Untai.AI;
 using Untai.DDA;
@@ -88,6 +86,8 @@ namespace Untai.Core
             hud.health = Health;
             hud.thread = Thread;
             GetOrAdd<DebugTools.DemoHotkeys>();
+            // Esc / Start: menu pause dengan daftar shortcut, kembali ke Title, dan keluar game.
+            GetOrAdd<PauseMenu>();
             CameraRig.SideFollowCamera.Attach(Player.transform);
 
             // Parameter awal DDA diterapkan sebelum chunk pertama dirakit.
@@ -116,20 +116,13 @@ namespace Untai.Core
         // ---------------- Game loop ----------------
 
         public float nextLevelDelay = 2.5f;
-        [Tooltip("Scene Title Screen yang dibuka saat menekan Esc.")]
+        [Tooltip("Scene Title Screen (menu pause > Kembali ke Title).")]
         public string titleSceneName = "TitleScreen";
         bool _levelComplete;
         string _message = "";
         float _messageUntil;
         GUIStyle _messageStyle;
         readonly System.Random _seedRng = new System.Random();
-
-        void Update()
-        {
-            // Esc: kembali ke Title Screen (bila scene-nya ada di Build Settings).
-            if (InputReader.KeyDown(Key.Escape) && Application.CanStreamedLevelBeLoaded(titleSceneName))
-                SceneManager.LoadScene(titleSceneName);
-        }
 
         void OnEnable() => GameEvents.GoalReached += OnGoalReached;
         void OnDisable() => GameEvents.GoalReached -= OnGoalReached;
