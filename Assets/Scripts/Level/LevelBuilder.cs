@@ -30,6 +30,12 @@ namespace Untai.Level
         /// <summary>Sisa benang (satuan jalur) di akhir chunk, dipakai constraint Ngengat.</summary>
         public float threadLeftAtEnd;
         public string constraintNote = "";
+        /// <summary>Posisi chunk pada kurva ketegangan (0..1); -1 untuk chunk khusus (S0, T0, G0).</summary>
+        public float tensionPos = -1f;
+        /// <summary>Target ketegangan dari kurva dan ketegangan bawaan chunk terpilih.</summary>
+        public float tensionTarget;
+        public float tensionActual;
+        public TensionCurve.Phase phase;
     }
 
     /// <summary>
@@ -179,26 +185,39 @@ namespace Untai.Level
                 return;
             }
             var p = P;
-            var pick = _assembler.Pick(Seed, index, _prevDef, _prevExit, p, ValidateCandidate);
+            // Lapis makro: target ketegangan dari posisi chunk dalam level, digeser parameter DDA.
+            float t = TensionCurve.Position(index, chunksPerLevel);
+            float target = TensionCurve.Target(t, p.tensionCurve);
+            var pick = _assembler.Pick(Seed, index, _prevDef, _prevExit, p, ValidateCandidate, target);
             // Jalankan ulang untuk chunk terpilih agar info BFS (node, panjang jalur) tercatat.
-            if (!pick.fallback && _validator.Validate(_lastNode, pick.def, _cursorX, p, ThreadBudgetFor(pick.def, p)) == null)
+            float reserve = BiteReserve(p);
+            if (!pick.fallback &&
+                _validator.Validate(_lastNode, pick.def, _cursorX, p, ThreadBudgetFor(pick.def, p), reserve) == null)
                 pick.note += " | BFS " + _validator.LastNodeCount + " node, jalur " + _validator.LastPathLength +
-                             (_validator.LastSwingEdges > 0 ? ", ayun " + _validator.LastSwingEdges : "");
-            Place(pick.def, pick, false);
+                             (_validator.LastSwingEdges > 0 ? ", ayun " + _validator.LastSwingEdges : "") +
+                             (reserve > 0f ? ", tahan gigitan " + reserve.ToString("0") : "");
+            Place(pick.def, pick, false, t);
         }
 
         /// <summary>Validasi kandidat dengan BFS jangkauan dari platform terakhir chunk sebelumnya.</summary>
         string ValidateCandidate(ChunkDefinition c)
         {
             var p = P;
-            return _validator.Validate(_lastNode, c, _cursorX, p, ThreadBudgetFor(c, p));
+            return _validator.Validate(_lastNode, c, _cursorX, p, ThreadBudgetFor(c, p), BiteReserve(p));
         }
+
+        /// <summary>
+        /// Validasi anggaran benang: bila Ngengat aktif, satu gigitan disisihkan dari benang sehingga
+        /// BFS dan jarak checkpoint tetap menjamin pemain sampai checkpoint berikutnya setelah digigit.
+        /// </summary>
+        static float BiteReserve(GameplayParameters p) => p.mothCount > 0 ? PlacementRules.MothBite : 0f;
 
         /// <summary>Apakah chunk ini akan diberi checkpoint di awalnya (aturan yang sama dengan Place).</summary>
         bool WouldPlaceCheckpoint(ChunkDefinition def, GameplayParameters p)
         {
             float pathEstimate = (_distSinceCheckpoint + def.width + 1.5f) * GameplayParameters.PathFactor;
-            return _chunksSinceCheckpoint >= p.checkpointInterval || pathEstimate > _checkpointThread * 0.9f;
+            return _chunksSinceCheckpoint >= p.checkpointInterval ||
+                   pathEstimate > (_checkpointThread - BiteReserve(p)) * 0.9f;
         }
 
         /// <summary>Sisa benang (satuan jalur) di awal chunk: dari checkpoint baru, atau sisa dari checkpoint sebelumnya.</summary>
@@ -208,7 +227,7 @@ namespace Untai.Level
             return WouldPlaceCheckpoint(def, p) ? p.threadLength - k : _checkpointThread - _distSinceCheckpoint * k;
         }
 
-        BuiltChunk Place(ChunkDefinition def, ChunkAssembler.PickResult pick, bool forceCheckpoint)
+        BuiltChunk Place(ChunkDefinition def, ChunkAssembler.PickResult pick, bool forceCheckpoint, float tensionPos = -1f)
         {
             var p = P;
             int index = Chunks.Count;
@@ -241,6 +260,13 @@ namespace Untai.Level
                 mothCount = p.mothCount,
                 mothBudgetOk = PlacementRules.MothAllowed(threadLeft)
             };
+            // Fase istirahat pada kurva ketegangan: musuh berkurang satu (minimal 1) dan jebakan separuh.
+            var phase = TensionCurve.PhaseAt(Mathf.Max(0f, tensionPos));
+            if (!special && tensionPos >= 0f && phase == TensionCurve.Phase.Istirahat)
+            {
+                settings.enemyCount = Mathf.Max(1, settings.enemyCount - 1);
+                settings.trapDensity *= 0.5f;
+            }
 
             _spawnBuffer.Clear();
             int chunkSeed = ChunkAssembler.DeriveSeed(Seed, index, 999);
@@ -254,7 +280,10 @@ namespace Untai.Level
                 note = pick.note, build = built, threadLeftAtEnd = threadLeft,
                 paramSummary = "gap<=" + p.maxGapWidth.ToString("0.0") + " trap " + p.trapDensity.ToString("0.00") +
                                " enemy " + p.enemyCount + " aggr " + p.aggression.ToString("0.00"),
-                constraintNote = ConstraintNote(built)
+                constraintNote = ConstraintNote(built),
+                tensionPos = special ? -1f : tensionPos, phase = phase,
+                tensionTarget = tensionPos >= 0f ? TensionCurve.Target(tensionPos, p.tensionCurve) : 0f,
+                tensionActual = TensionCurve.ChunkTension(def)
             };
             Chunks.Add(bc);
             LastNote = "#" + index + " " + def.id + ": " + pick.note;
@@ -263,8 +292,11 @@ namespace Untai.Level
             _seq.Append(def.id);
             Sequence = _seq.ToString();
 
+            string tension = bc.tensionPos >= 0f
+                ? "\ntensi " + phase + " target " + bc.tensionTarget.ToString("0.00") + " chunk " + bc.tensionActual.ToString("0.00")
+                : "";
             Prims.Label("#" + index + " " + def.id + " " + def.displayName + " [" + def.tier + "]\n" + bc.paramSummary +
-                        (bc.constraintNote.Length > 0 ? "\n" + bc.constraintNote : ""),
+                        tension + (bc.constraintNote.Length > 0 ? "\n" + bc.constraintNote : ""),
                 new Vector3(bc.startX + def.width * 0.5f, 8f, 0f), _root, new Color(1f, 1f, 1f, 0.85f), 0.07f);
 
             if (preview) PreviewMarkers.Draw(def, _cursorX, _spawnBuffer, _root);
