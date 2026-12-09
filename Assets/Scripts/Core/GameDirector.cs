@@ -88,6 +88,8 @@ namespace Untai.Core
             GetOrAdd<DebugTools.DemoHotkeys>();
             // Esc / Start: menu pause dengan daftar shortcut, kembali ke Title, dan keluar game.
             GetOrAdd<PauseMenu>();
+            // F10: bandingkan seed yang sama di difficulty mudah dan sulit (berdampingan).
+            GetOrAdd<SeedComparison>();
             CameraRig.SideFollowCamera.Attach(Player.transform);
 
             // Parameter awal DDA diterapkan sebelum chunk pertama dirakit.

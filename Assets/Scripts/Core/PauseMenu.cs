@@ -36,6 +36,7 @@ namespace Untai.Core
             { "F7", "Level berikutnya" },
             { "F8", "Reset DDA" },
             { "F9", "Lompat ke chunk berikutnya" },
+            { "F10", "Bandingkan seed ini: mudah vs sulit" },
         };
 
         GameDirector _director;
