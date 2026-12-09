@@ -33,6 +33,7 @@ namespace Untai.DDA
 
         public DifficultyScorer Scorer => _scorer;
         public DDAManager Manager => _manager;
+        public DifficultyMapper Mapper => _mapper;
 
         public float Performance => _manager.Performance;
         public float Difficulty => _manager.Difficulty;
