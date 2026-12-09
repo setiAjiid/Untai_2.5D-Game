@@ -97,16 +97,20 @@ namespace Untai.PCG
         /// <summary>
         /// Validasi chunk kandidat yang diletakkan pada offsetX setelah platform "entry".
         /// threadBudget = sisa benang (satuan jalur) di awal chunk (dari checkpoint aktif saat itu).
+        /// biteReserve = benang yang disisihkan untuk satu gigitan Ngengat: jalur harus tetap bisa
+        /// dilalui dengan benang yang sudah dikurangi gigitan.
         /// Mengembalikan null bila lolos, atau alasan penolakan.
         /// </summary>
-        public string Validate(Node entry, ChunkDefinition c, float offsetX, GameplayParameters p, float threadBudget)
+        public string Validate(Node entry, ChunkDefinition c, float offsetX, GameplayParameters p, float threadBudget,
+            float biteReserve = 0f)
         {
             _budgetX = offsetX;
-            _budget = threadBudget;
+            _budget = threadBudget - biteReserve;
             _crateBoost = c.crateSpawns != null && c.crateSpawns.Count > 0 ? ChunkDefinition.CrateHeight : 0f;
             // Benang (satuan jalur) harus cukup untuk melintasi chunk dari checkpoint di awal chunk.
             // PathFactor sudah memberi margin, jadi cukup lebar chunk + 1 unit (chunk 18 unit muat di benang 32).
-            if ((c.width + 1f) * GameplayParameters.PathFactor > p.threadLength) return "lebih panjang dari benang";
+            if ((c.width + 1f) * GameplayParameters.PathFactor > p.threadLength - biteReserve)
+                return biteReserve > 0f ? "lebih panjang dari benang setelah gigitan" : "lebih panjang dari benang";
 
             _nodes.Clear();
             _nodes.Add(entry);
