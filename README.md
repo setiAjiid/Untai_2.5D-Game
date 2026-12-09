@@ -78,6 +78,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Kurva ketegangan (PCG lapis makro: bangun, istirahat, puncak sebelum goal) dan validasi anggaran benang
   (BFS dan jarak checkpoint tahan satu gigitan Ngengat)
 - [x] Model pemain **Gelendong** (kumparan kayu ber-rig) dengan animasi Idle, Run, Jump, Fall, Land, Swing
+- [x] Model **Penjaga** (bantal jarum ber-rig) dengan animasi Walk, Run, Look, AttackWindup, AttackLunge, Retreat
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
