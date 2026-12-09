@@ -28,7 +28,7 @@ namespace Untai.Player
         [Header("Arah hadap")]
         [Tooltip("Seberapa jauh model serong ke kamera (derajat) supaya wajah tetap terlihat.")]
         public float yawTowardCamera = 30f;
-        [Tooltip("Koreksi bila model hasil impor tidak menghadap +Z.")]
+        [Tooltip("Koreksi bila model hasil impor tidak menghadap -Z (ke arah kamera).")]
         public float modelYawOffset = 0f;
         public float turnSpeed = 900f;
 
@@ -76,8 +76,9 @@ namespace Untai.Player
         void UpdateFacing()
         {
             if (model == null) return;
-            // +Z model menghadap menjauhi kamera; +90 = kanan, lalu serong ke kamera (-Z).
-            float yaw = _motor.FacingSign >= 0f ? 90f + yawTowardCamera : -90f - yawTowardCamera;
+            // Depan model hasil impor menghadap -Z (ke kamera): -90 = kanan, +90 = kiri,
+            // lalu serong kembali ke kamera sebesar yawTowardCamera.
+            float yaw = _motor.FacingSign >= 0f ? -90f + yawTowardCamera : 90f - yawTowardCamera;
             Quaternion target = Quaternion.Euler(0f, yaw + modelYawOffset, 0f);
             model.localRotation = Quaternion.RotateTowards(model.localRotation, target, turnSpeed * Time.deltaTime);
         }
