@@ -68,6 +68,8 @@ namespace Untai.Core
             PlayerMotor.EnsureComponents(Player.gameObject);
             Thread = Player.GetComponent<ThreadController>();
             Health = Player.GetComponent<PlayerHealth>();
+            // Model pemain dari ArtLibrary (bila ada) menggantikan kapsul primitif.
+            ModelSkin.ApplyPlayer(Player);
 
             // Urutan alur: performa -> DDA -> parameter -> PCG dan AI.
             Tracker = GetOrAdd<PerformanceTracker>();
@@ -88,6 +90,7 @@ namespace Untai.Core
             hud.health = Health;
             hud.thread = Thread;
             GetOrAdd<DebugTools.DemoHotkeys>();
+            GetOrAdd<AudioDirector>();
             CameraRig.SideFollowCamera.Attach(Player.transform);
 
             // Parameter awal DDA diterapkan sebelum chunk pertama dirakit.

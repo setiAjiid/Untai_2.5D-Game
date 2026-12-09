@@ -146,7 +146,7 @@ namespace Untai.Level
             {
                 var goalChunk = ChunkLibrary.CreateGoal(_prevExit);
                 var bc = Place(goalChunk, new ChunkAssembler.PickResult { attempts = 1, note = "goal" }, false);
-                Goal.Create(new Vector3(bc.startX + 6f, goalChunk.exitHeight, 0f), _root);
+                ModelSkin.ApplyGoal(Goal.Create(new Vector3(bc.startX + 6f, goalChunk.exitHeight, 0f), _root));
                 _goalBuilt = true;
                 return;
             }

@@ -35,6 +35,12 @@ namespace Untai.Player
             Health = maxHealth;
         }
 
+        /// <summary>Ganti daftar renderer yang berkedip saat kebal (dipakai saat model pemain dipasang).</summary>
+        public void RefreshRenderers(Transform root)
+        {
+            _renderers = root.GetComponentsInChildren<Renderer>();
+        }
+
         void Update()
         {
             // Kedip saat kebal.

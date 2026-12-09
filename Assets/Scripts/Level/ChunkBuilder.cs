@@ -52,6 +52,8 @@ namespace Untai.Level
                 go.transform.localScale = size;
                 var visual = go.GetComponent<PlatformVisual>();
                 if (visual != null) visual.SetTier((int)def.tier);
+                // Rumput dan dekorasi dari ArtLibrary (visual saja, acakan terpisah dari PCG).
+                PlatformDecor.Apply(p, offsetX, root, seed * 31 + i);
             }
 
             for (int i = 0; i < def.anchors.Count; i++)
@@ -66,7 +68,7 @@ namespace Untai.Level
             for (int i = 0; i < def.traps.Count; i++)
             {
                 if (Random.value >= trapDensity) continue;
-                Trap.Create(new Vector3(offsetX + def.traps[i].x, def.traps[i].y, 0f), root);
+                ModelSkin.ApplyTrap(Trap.Create(new Vector3(offsetX + def.traps[i].x, def.traps[i].y, 0f), root));
                 trapCount++;
             }
 
