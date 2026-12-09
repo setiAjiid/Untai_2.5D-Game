@@ -88,6 +88,8 @@ namespace Untai.Core
             hud.health = Health;
             hud.thread = Thread;
             GetOrAdd<DebugTools.DemoHotkeys>();
+            // F10: bandingkan seed yang sama di difficulty mudah dan sulit (berdampingan).
+            GetOrAdd<SeedComparison>();
             CameraRig.SideFollowCamera.Attach(Player.transform);
 
             // Parameter awal DDA diterapkan sebelum chunk pertama dirakit.
