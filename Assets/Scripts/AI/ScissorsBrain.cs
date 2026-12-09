@@ -12,8 +12,9 @@ namespace Untai.AI
     /// Gunting: pemburu taktis yang menjaga satu jangkar dan memutus benang saat pemain berayun.
     ///
     /// FSM: Patrol / Ambush -> Stalk -> Strike -> Recover, dan Stunned bila ditendang pemain.
-    /// Perception: melihat pemain dalam scissorsDetect, membaca jangkar yang sedang dibidik pemain
-    ///   (ThreadSwing.Candidate) dan jangkar yang sedang dipakai berayun.
+    /// Perception: melihat pemain dalam scissorsDetect bila Line of Sight tidak terhalang pilar atau
+    ///   peti, membaca jangkar yang sedang dibidik pemain (ThreadSwing.Candidate) dan jangkar yang
+    ///   sedang dipakai berayun (getaran tali terasa tanpa perlu melihat).
     /// Memory: posisi terakhir pemain, dan berapa kali pemain pernah berayun di jangkarnya. Setelah
     ///   pemain sekali berayun di sini, Gunting menunggu di jangkar (ambush) walau difficulty rendah.
     /// Taktik: pada difficulty tinggi Gunting sudah berjaga di jangkar sejak awal (ambush) dan pindah
@@ -52,6 +53,11 @@ namespace Untai.AI
         public Anchor Guarded { get; private set; }
         /// <summary>Memory: berapa kali pemain pernah berayun di wilayah gunting ini.</summary>
         public int SwingsSeen { get; private set; }
+        /// <summary>Hasil persepsi penglihatan frame ini (untuk HUD dan garis debug).</summary>
+        public bool SeesTarget { get; private set; }
+        /// <summary>Pemain dalam jarak deteksi, tetapi Line of Sight terhalang.</summary>
+        public bool SightBlocked { get; private set; }
+        public Vector3 SightBlockPoint { get; private set; }
 
         static readonly Color PatrolColor = new Color(0.75f, 0.78f, 0.82f);
         static readonly Color AmbushColor = new Color(0.35f, 0.38f, 0.45f);
@@ -193,11 +199,20 @@ namespace Untai.AI
 
         // ---------- Perception ----------
 
+        /// <summary>Penglihatan: jarak deteksi, lalu Line of Sight ke pemain.</summary>
         bool CanSee(out Vector3 playerPos)
         {
+            SightBlocked = false;
             playerPos = Target != null ? Target.transform.position : Vector3.zero;
             if (Target == null) return false;
-            return Vector2.Distance(playerPos, transform.position) <= _profile.scissorsDetect;
+            if (Vector2.Distance(playerPos, transform.position) > _profile.scissorsDetect) return false;
+            if (!Perception2D.HasLineOfSight(transform.position, playerPos, Target.transform, transform, out Vector3 block))
+            {
+                SightBlocked = true;
+                SightBlockPoint = block;
+                return false;
+            }
+            return true;
         }
 
         /// <summary>Pemain sedang berayun pada jangkar di wilayah gunting ini.</summary>
@@ -230,6 +245,7 @@ namespace Untai.AI
             CacheTarget();
             float dt = Time.deltaTime;
             bool sees = CanSee(out Vector3 pp);
+            SeesTarget = sees;
             if (sees) { _lastSeen = Time.time; _lastSeenPos = pp; }
 
             // Memory: hitung ayunan pemain di wilayah ini (sekali per ayunan).
@@ -405,6 +421,11 @@ namespace Untai.AI
 
         void OnDrawGizmos()
         {
+            if (Target != null && (SeesTarget || SightBlocked))
+            {
+                Gizmos.color = SeesTarget ? Color.green : Color.red;
+                Gizmos.DrawLine(transform.position, SeesTarget ? Target.transform.position : SightBlockPoint);
+            }
             Gizmos.color = StateColor(State);
             Gizmos.DrawWireSphere(transform.position, _profile.scissorsDetect);
             if (Guarded != null)
