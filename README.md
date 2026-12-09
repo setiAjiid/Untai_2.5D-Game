@@ -75,7 +75,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Regenerasi seed sama di dua difficulty, ditampilkan berdampingan (F10)
 - [x] Kurva ketegangan (PCG lapis makro: bangun, istirahat, puncak sebelum goal) dan validasi anggaran benang
   (BFS dan jarak checkpoint tahan satu gigitan Ngengat)
-- [ ] Companion Utility AI, aset visual, audio, efek (belum, opsional)
+- [x] Model pemain **Gelendong** (kumparan kayu ber-rig) dengan animasi Idle, Run, Jump, Fall, Land, Swing
+- [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
 
@@ -155,6 +156,34 @@ Assets/Data/Resources/Untai/PrefabLibrary.asset   (referensi semua prefab + ukur
   `EnemyBrain.bodyRenderer` ke renderer model baru agar warna state tetap terlihat.
 - **Prefab baru:** buat prefab sendiri lalu seret ke slot di `PrefabLibrary`; slot yang terisi tidak diubah
   oleh menu builder.
+
+## Model Pemain (Gelendong)
+
+Pemain berupa makhluk kumparan kayu: badan gelendong dililit benang, kepala manik kayu dengan ujung
+benang keriting di ubun-ubun. Desain orisinal untuk Untai (bukan boneka benang ala Unravel).
+
+```
+Art/Blender/Gelendong.blend                      sumber model, rig, dan animasi (di luar Assets)
+Art/Blender/preview/                             render preview model dan pose animasi
+Assets/Art/Characters/Gelendong/Gelendong.fbx    hasil ekspor untuk Unity
+Assets/Art/Characters/Gelendong/AC_Gelendong.controller   dibuat oleh menu setup
+```
+
+- **Ukuran:** tinggi sekitar 1,95 unit, lebar 0,93 unit, muat di kapsul pemain 1 x 2. Pivot di telapak kaki,
+  dipasang sebagai child `Model` pada `Player.prefab` di y = -1 (center kapsul = 0).
+- **Rig:** 14 tulang (Root, Body, Spool, Head, Tuft_01/02, Arm.L/R, Leg.L/R, Foot.L/R, Thread_01/02).
+  Bagian kayu kaku; squash/stretch hanya lewat skala tulang `Spool` sehingga aman di Unity.
+- **Animasi (24 fps):** Idle 48f (loop), Run 12f (loop), Jump 8f, Fall 16f (loop), Land 10f, Swing 24f (loop).
+- **Pemasangan:** jalankan menu **Untai > Setup Gelendong Player Model**. Menu ini mengatur impor FBX
+  (Generic, nama dan loop klip), membuat `AC_Gelendong.controller`, membuang visual kapsul dan "Eye" dari
+  `Player.prefab` (renderer dibuang, bukan dimatikan, karena `PlayerHealth` menyalakan ulang semua renderer
+  saat berkedip), memasang model, dan menambahkan `PlayerAnimator`. Aman diulang setelah ekspor ulang.
+- **`PlayerAnimator`:** mengisi parameter Animator `Speed`, `VerticalSpeed`, `Grounded`, `Swinging`, dan
+  `RunSpeedMul` dari `PlayerMotor` dan `ThreadSwing`, serta memutar model menghadap arah gerak dengan serong
+  30 derajat ke kamera (`yawTowardCamera`). Bila model terbalik arah, ubah `modelYawOffset` (misal 180).
+- **Ekspor ulang dari Blender:** pilih `Gelendong_Rig` dan `Gelendong_Mesh`, FBX dengan Apply Scalings
+  "FBX All", Forward -Z, Up Y, tanpa leaf bones, Bake Animation dengan All Actions. Potongan model sebelum
+  digabung tersimpan di koleksi tersembunyi `Gelendong_Parts_Backup`.
 
 ## Mekanik Benang
 
