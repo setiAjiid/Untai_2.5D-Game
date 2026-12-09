@@ -93,6 +93,7 @@ namespace Untai.Thread
             _rope = Mathf.Max(minRope, Vector2.Distance(anchor.transform.position, transform.position));
             _thread.SwingAnchor = anchor.transform;
             _motor.ExternalControl = true;
+            GameEvents.RaiseThreadAttached();
         }
 
         public void Release(bool withBoost)

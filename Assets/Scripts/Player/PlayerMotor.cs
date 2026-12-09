@@ -97,10 +97,16 @@ namespace Untai.Player
             _jumpHeld = InputReader.JumpHeld;
         }
 
+        float _prevVelocityY;
+
         void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+            bool wasGrounded = IsGrounded;
             IsGrounded = CheckGround();
+            // Kecepatan saat benturan sudah diredam fisika, jadi pakai kecepatan langkah sebelumnya.
+            if (IsGrounded && !wasGrounded && _prevVelocityY < -2f) GameEvents.RaisePlayerLanded();
+            _prevVelocityY = Body.linearVelocity.y;
             _coyoteTimer = IsGrounded ? coyoteTime : _coyoteTimer - dt;
             _jumpBufferTimer -= dt;
 
@@ -123,6 +129,7 @@ namespace Untai.Player
                     v.y = jumpVelocity;
                     _jumpBufferTimer = 0f;
                     _coyoteTimer = 0f;
+                    GameEvents.RaisePlayerJumped();
                 }
             }
 

@@ -59,6 +59,7 @@ namespace Untai.Thread
             _taken = true;
             float bonus = GameplayParameters.Active.pickupThreadBonus;
             thread.AddLength(bonus);
+            GameEvents.RaisePickupCollected();
             if (GameDirector.Instance != null) GameDirector.Instance.Flash("+" + bonus.ToString("0") + " benang", 1.2f);
             Destroy(gameObject);
         }
