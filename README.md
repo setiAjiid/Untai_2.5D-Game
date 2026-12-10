@@ -87,6 +87,7 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Peti tarik** (kotak jahit berpanel) dengan panel kain yang menyala saat bisa dikait
 - [x] Model **Jebakan** (bantalan flanel merah ditancapi jarum tegak)
 - [x] Model **Goal** (gerbang tumpukan gulungan) dengan medali kancing emas yang berputar
+- [x] Model **Platform** (gulungan kain di papan) yang disusun 9-slice per ukuran tanpa melar
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -158,7 +159,7 @@ Assets/Data/Resources/Untai/PrefabLibrary.asset   (referensi semua prefab + ukur
 
 - **Cara kerja:** `GameDirector` memegang referensi `PrefabLibrary` dan `GameplayParameters` di Inspector.
   Builder runtime (`LevelBuilder`, `ChunkBuilder`, `EnemySpawner`, `PlayerMotor.Spawn`) meng-*Instantiate*
-  prefab dari slot pustaka; posisi dan skala platform tetap dari data chunk. Jika pustaka atau slot kosong,
+  prefab dari slot pustaka; posisi dan ukuran platform tetap dari data chunk. Jika pustaka atau slot kosong,
   builder membuat primitif dari kode (fallback), jadi game tetap jalan.
 - **Mengubah warna:** edit material di `Assets/Materials` (misal `M_PlatformHard`, `M_EnemyChase`) atau ganti
   field material pada komponen prefab (`PlatformVisual`, `EnemyBrain`, `Anchor`, `Checkpoint`).
@@ -526,6 +527,43 @@ Assets/Art/Level/Goal/Goal.fbx                   hasil ekspor untuk Unity
   ekspor ulang.
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/goal_build.py -- <root proyek>`.
+
+## Model Platform (Gulungan Kain)
+
+Platform berupa kain yang digulung pada papan karton: kain berwarna tingkat (hijau sage, biru keabuan, ungu)
+menutupi badan pilar dengan lapisan lipatan mendatar, ujung karton krem di kiri-kanan memisahkan platform yang
+menempel, dan pita ukur kuning bergaris di tepi atas depan menandai garis pijakan. Platform yang lebar diberi
+label kertas bertali oranye dan jarum pentul. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Platform.blend                       sumber model (di luar Assets)
+Art/Blender/scripts/platform_build.py            skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/platform_preview.png         render preview (kamera game, close-up, serong atas)
+Assets/Art/Level/Platform/Platform.fbx           hasil ekspor untuk Unity
+```
+
+- **Teknik 9-slice:** platform punya lebar 1,5 sampai 16 dan tinggi pilar 2 sampai 11, jadi model tidak bisa
+  diskalakan begitu saja. `Body` dimodel pada ukuran acuan 4 x 4 x 3; `PlatformVisual.Resize` menggeser vertex
+  sehingga tepi kiri-kanan 0,32, atas 0,45, dan bawah 0,15 tetap ukurannya, sedangkan bagian tengah direntang.
+  Warna polos tidak tampak melar. Kedalaman mengikuti `PrefabLibrary.platformDepth`.
+- **Detail yang disebar, tidak direntang:** `Fold` (lapisan kain, direntang di X saja, diulang ke bawah dengan
+  jarak tak beraturan yang berulang), `TickMajor`/`TickMinor` (garis ukur setiap 0,25, selang-seling), `Tag`
+  (lebar 2,5 ke atas, dekat tepi kiri), dan `Pin` (lebar 5 ke atas, dekat tepi kanan).
+- **Mesh:** semua bagian digabung menjadi satu mesh dengan submesh per material, di-cache per ukuran dan dipakai
+  bersama oleh platform yang ukurannya sama. Submesh 0 adalah kain, jadi `PlatformVisual.SetTier` tetap
+  mengganti warna tingkat lewat `easyMaterial`, `mediumMaterial`, dan `hardMaterial`.
+- **Collider:** root tidak lagi diskalakan. `Resize` memberi `BoxCollider` root ukuran platform, sehingga batas
+  dunianya sama persis dengan kubus 1x1x1 berskala lama dan validasi BFS tidak berubah. Bila model belum
+  dipasang (prefab lama atau fallback primitif), `ChunkBuilder` tetap menskalakan kubus seperti dulu.
+- **Pivot:** di pusat kotak, sama dengan root `Platform`. Model acuan berisi sekitar 2 ribu segitiga.
+- **Pemasangan:** jalankan menu **Untai > Setup Platform Model**. Menu ini mengatur impor FBX (statis,
+  `bakeAxisConversion`, Read/Write menyala karena vertex dibaca saat runtime), membuang kubus di root
+  `Platform.prefab`, membuat child `Model` (MeshFilter + MeshRenderer), lalu mengisi bagian model, matriks
+  transform tiap bagian terhadap root FBX, dan urutan material di `PlatformVisual`. Matriks itu wajib karena
+  ekspor Blender menaruh koreksi sumbu di rotasi objek, bukan di vertex. Aman diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/platform_build.py -- <root proyek>`.
+  Aturan susun di skrip (konstanta dan fungsi `layout`) harus tetap sama dengan `PlatformVisual.cs`.
 
 ## Mekanik Benang
 
