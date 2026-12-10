@@ -88,6 +88,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Jebakan** (bantalan flanel merah ditancapi jarum tegak)
 - [x] Model **Goal** (gerbang tumpukan gulungan) dengan medali kancing emas yang berputar
 - [x] Model **Platform** (gulungan kain di papan) yang disusun 9-slice per ukuran tanpa melar
+- [x] **Polish visual Batch 1**: latar gradien senja, lighting hangat, fog, post-processing, MSAA, SSAO,
+  emisi sorotan, dan benang bertekstur wol berpilin
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -564,6 +566,33 @@ Assets/Art/Level/Platform/Platform.fbx           hasil ekspor untuk Unity
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/platform_build.py -- <root proyek>`.
   Aturan susun di skrip (konstanta dan fungsi `layout`) harus tetap sama dengan `PlatformVisual.cs`.
+
+## Polish Visual (Batch 1)
+
+Suasana "meja jahit saat senja": latar biru tua yang memudar ke horizon abu hangat, matahari sore hangat,
+dan karakter kayu yang menonjol di depan latar yang lebih dingin.
+
+```
+Assets/Scripts/Editor/VisualPolishSetup.cs   menu Untai > Setup Visual Polish (semua angka di bagian atas)
+Assets/Art/Environment/T_SkyGradient.png     gradien latar per elevasi, dipakai skybox Panoramic
+Assets/Art/Environment/M_SkyGradient.mat
+Assets/Settings/VP_Untai.asset               profil post-processing Global Volume di Untai_Main
+Assets/Art/Thread/T_Yarn.png                 tekstur wol berpilin (abu-abu, diwarnai warna vertex)
+Assets/Art/Thread/M_ThreadYarn.mat           URP Particles/Unlit, dipasang ke ThreadRenderer.lineMaterial
+```
+
+- **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Visual Polish**. Aman diulang: tekstur,
+  material, dan profil diperbarui, bukan diduplikasi. Scene `Untai_Main` dibuka dan disimpan otomatis.
+- **Isi:** latar skybox gradien dan fog linear (mulai 28 unit, jadi level di jarak kamera ~17 tetap bersih),
+  matahari hangat dengan bayangan lembut, ambient Trilight, profil Volume (Tonemapping Neutral, Color
+  Adjustments, Bloom ber-threshold 1, Vignette hangat, Split Toning, Depth of Field hanya untuk objek
+  sangat jauh), MSAA 4x di `PC_RPAsset`, dithering kamera, dan SSAO di `PC_Renderer`.
+- **Sorotan bersinar:** `M_AnchorHighlight`, `M_CheckpointActive`, dan `M_PullCrateHighlight` diberi emisi HDR
+  sehingga hanya objek itu yang tertangkap Bloom. Material lain tidak bersinar.
+- **Benang:** `ThreadRenderer` memakai `LineTextureMode.Tile`; panjang satu pilinan diatur `twistLength`
+  (default 0,25 unit). Warna wol dan peringatan merah saat benang menipis tetap dari warna vertex.
+- **Menyetel:** ubah angka di Inspector (`VP_Untai`, Directional Light, `PC_Renderer` > SSAO) untuk mencoba,
+  lalu salin nilai yang cocok ke konstanta di `VisualPolishSetup.cs` agar tidak tertimpa saat menu diulang.
 
 ## Mekanik Benang
 

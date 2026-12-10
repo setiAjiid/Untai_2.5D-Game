@@ -20,6 +20,8 @@ namespace Untai.Thread
         public float width = 0.12f;
         [Tooltip("Material garis benang (kosong = Sprites/Default). Warna diatur lewat warna wol.")]
         public Material lineMaterial;
+        [Tooltip("Panjang satu pilinan tekstur wol dalam unit dunia (tekstur diulang sepanjang benang).")]
+        public float twistLength = 0.25f;
         [Tooltip("Warna wol di dekat titik tambat dan di dekat pemain (gradasi sederhana).")]
         public Color woolColorTether = new Color(0.85f, 0.55f, 0.15f);
         public Color woolColor = new Color(1f, 0.78f, 0.3f);
@@ -53,6 +55,8 @@ namespace Untai.Thread
             _line.widthMultiplier = width;
             _line.numCapVertices = 4;
             _line.numCornerVertices = 3;
+            _line.textureMode = LineTextureMode.Tile;
+            _line.textureScale = new Vector2(1f / Mathf.Max(0.01f, twistLength), 1f);
             _line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             if (lineMaterial != null) _line.sharedMaterial = lineMaterial;
             else

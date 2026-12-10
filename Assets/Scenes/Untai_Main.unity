@@ -14,19 +14,19 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  m_FogMode: 3
+  m_Fog: 1
+  m_FogColor: {r: 0.42, g: 0.44, b: 0.49, a: 1}
+  m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 0
-  m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
-  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
-  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_LinearFogStart: 28
+  m_LinearFogEnd: 85
+  m_AmbientSkyColor: {r: 0.5, g: 0.56, b: 0.68, a: 1}
+  m_AmbientEquatorColor: {r: 0.42, g: 0.4, b: 0.42, a: 1}
+  m_AmbientGroundColor: {r: 0.24, g: 0.2, b: 0.18, a: 1}
   m_AmbientIntensity: 1
-  m_AmbientMode: 0
+  m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 769a7270f7772f04c898e473ab501b01, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -37,7 +37,7 @@ RenderSettings:
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
-  m_Sun: {fileID: 0}
+  m_Sun: {fileID: 410087040}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -335,7 +335,7 @@ MonoBehaviour:
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
   m_StopNaN: 0
-  m_Dithering: 0
+  m_Dithering: 1
   m_ClearDepth: 1
   m_AllowXRRendering: 1
   m_AllowHDROutput: 1
@@ -398,8 +398,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 2
+  m_Color: {r: 1, g: 0.89, b: 0.74, a: 1}
+  m_Intensity: 1.6
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -408,7 +408,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 1
+    m_Strength: 0.8
     m_Bias: 0.05
     m_NormalBias: 0.4
     m_NearPlane: 0.2
@@ -461,7 +461,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 410087039}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.40821788, y: -0.23456968, z: 0.10938163, w: 0.8754261}
+  m_LocalRotation: {x: 0.3477229, y: -0.22585355, z: 0.08669706, w: 0.9058491}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -530,7 +530,7 @@ MonoBehaviour:
   priority: 0
   blendDistance: 0
   weight: 1
-  sharedProfile: {fileID: 11400000, guid: 10fc4df2da32a41aaa32d77bc913491c, type: 2}
+  sharedProfile: {fileID: 11400000, guid: 7835f025b03272a47b340d795b6362fc, type: 2}
 --- !u!4 &832575519
 Transform:
   m_ObjectHideFlags: 0
@@ -675,6 +675,7 @@ MonoBehaviour:
   player: {fileID: 320426878}
   killZone: {fileID: 1001800123}
   nextLevelDelay: 2.5
+  titleSceneName: TitleScreen
 --- !u!114 &1500000004
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -715,6 +716,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Untai.AI.EnemySpawner
   level: {fileID: 0}
   player: {fileID: 0}
+  forceScissors: 0
+  mothChanceEasy: 0.25
+  mothChanceHard: 0.7
+  mothNestHeight: 2.8
 --- !u!114 &1500000007
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -732,6 +737,9 @@ MonoBehaviour:
   killHeight: -6
   player: {fileID: 320426878}
   thread: {fileID: 320426877}
+  parametersOverride: {fileID: 0}
+  preview: 0
+  rootName: GeneratedLevel
 --- !u!114 &1500000008
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -745,6 +753,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untai.DDA.DDAController
   initialDifficulty: 0.4
+  expectedChunkTime: 12
+  ignoreStartChunk: 1
+  collectTelemetry: 1
+  mlPredictor:
+    isTrained: 0
+    bias: 0
+    deathsWeight: 0
+    fallsWeight: 0
+    damageWeight: 0
+    timeWeight: 0
+    threadWeight: 0
+    hasThreadWeight: 0
 --- !u!114 &1500000009
 MonoBehaviour:
   m_ObjectHideFlags: 0
