@@ -90,6 +90,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
 - [x] Model **Platform** (gulungan kain di papan) yang disusun 9-slice per ukuran tanpa melar
 - [x] **Polish visual Batch 1**: latar gradien senja, lighting hangat, fog, post-processing, MSAA, SSAO,
   emisi sorotan, dan benang bertekstur wol berpilin
+- [x] **Polish visual Batch 2**: latar berlapis (dinding wallpaper berjendela di kejauhan dengan parallax, meja kerja
+  berisi perkakas jahit raksasa di tengah, jarum dan pita yang sesekali lewat di depan kamera), deterministik dari seed
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -593,6 +595,70 @@ Assets/Art/Thread/M_ThreadYarn.mat           URP Particles/Unlit, dipasang ke Th
   (default 0,25 unit). Warna wol dan peringatan merah saat benang menipis tetap dari warna vertex.
 - **Menyetel:** ubah angka di Inspector (`VP_Untai`, Directional Light, `PC_Renderer` > SSAO) untuk mencoba,
   lalu salin nilai yang cocok ke konstanta di `VisualPolishSetup.cs` agar tidak tertimpa saat menu diulang.
+
+## Polish Visual (Batch 2): Latar Berlapis
+
+Tiga lapisan dekorasi murni visual di belakang dan di depan bidang gameplay, sehingga kedalaman 2.5D terasa saat
+pemain berlari. Semua model orisinal, low-poly, bermaterial polos, dan sengaja lebih redup dan dingin daripada
+objek gameplay.
+
+```
+Art/Blender/Backdrop_{Far,Mid,Near}.blend            sumber model, satu .blend per lapisan
+Art/Blender/scripts/backdrop_{far,mid,near}_build.py skrip build + preview + ekspor (helper backdrop_common.py)
+Art/Blender/preview/backdrop_{far,mid,near}_preview.png
+Assets/Art/Environment/Backdrop/*.fbx                satu FBX per potongan (origin di dasar, meter)
+Assets/Art/Environment/Backdrop/Materials/           M_Backdrop_* (dibuat menu setup)
+Assets/Prefabs/Backdrop/*.prefab                     satu prefab per potongan
+Assets/Data/Resources/Untai/BackdropLibrary.asset    daftar prefab, bobot, rentang Z/skala/rotasi, angka penyetelan
+Assets/Scripts/Data/BackdropLibrary.cs               ScriptableObject di atas (dirujuk PrefabLibrary.backdrop)
+Assets/Scripts/Level/BackdropBuilder.cs              penyusun lapisan saat runtime (dipasang GameDirector)
+Assets/Scripts/Editor/BackdropSetup.cs               menu Untai > Setup Backdrop
+```
+
+| Lapisan | Z dunia | Isi | Cara tersusun |
+|---|---|---|---|
+| Jauh | 38 | Ubin dinding wallpaper bergaris 12 x 48 m, jendela bercahaya, rak gulungan benang | Ubin di-pool dan digeser mengikuti kamera (parallax X 0,75, Y 0,85) |
+| Tengah | 3 sampai 8 | Papan meja (ubin 12 m, permukaan y -4,5), gunting penjahit tertancap, kancing raksasa bersandar, gulungan rebah, bantalan jarum persegi, pita meteran | Disebar per chunk saat chunk dirakit, maksimal 3 per chunk |
+| Depan | -6 sampai -10 | Jarum menggantung, ujung pita berpilin | Peluang 60% per chunk yang lolos aturan di bawah, maksimal 1 |
+
+- **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Backdrop**. Menu mengimpor FBX (statis, tanpa
+  collider, Read/Write aktif untuk static batching), memetakan material FBX ke `M_Backdrop_*`, membuat prefab di
+  `Assets/Prefabs/Backdrop`, membuat atau melengkapi `BackdropLibrary`, dan mengisi `PrefabLibrary.backdrop` bila kosong.
+  Aman diulang: angka di Inspector dan prefab buatan sendiri di slot pustaka tidak ditimpa. Tanpa menu ini (pustaka
+  atau slot kosong), `BackdropBuilder` memakai primitif berwarna redup sehingga game tetap jalan.
+- **Deterministik dan terpisah dari gameplay:** acak dekorasi memakai `System.Random` dengan seed
+  `ChunkAssembler.DeriveSeed(seed level, indeks chunk, salt)` (salt berbeda per lapisan), tidak pernah
+  `UnityEngine.Random`. Urutan acak PCG, DDA, spawn musuh, dan validasi BFS tidak berubah. Seed yang sama menghasilkan
+  dekorasi yang sama. Satu-satunya perubahan di `LevelBuilder` adalah event `ChunkBuilt` di akhir `Place`.
+- **Pembersihan:** dekorasi tengah dan depan adalah anak `GeneratedLevel/Backdrop <indeks>`, jadi ikut terhapus saat
+  level dibangun ulang (F7/F8, seed baru, level berikutnya). Ubin jauh dipakai ulang dan didekor ulang dari seed baru.
+  Pratinjau F10 tidak diberi dekorasi tengah/depan.
+- **Lebar lapisan jauh:** jumlah ubin dihitung dari jarak ke kamera (lebar pandang = 2 x jarak x tan(FOV/2) x aspek,
+  sekitar 81 m pada jarak 55) ditambah tepi 6 m di kiri-kanan, jadi tepi dinding tidak pernah terlihat. Jendela tidak
+  pernah berdampingan, sehingga hanya satu-dua yang tampak di layar.
+- **Lapisan depan tidak menghalangi:** tidak pernah di chunk ayun (berjangkar, termasuk tutorial T0), dan posisi X-nya
+  harus berjarak minimal `nearEnemyMargin` (4) dari rentang patroli dan jangkar musuh di chunk itu. Ngengat dihitung
+  dari sarangnya ± `nearMothRadius` (9, sesuai tali terbangnya), bukan dari rentang selebar chunk. Karena itu objek
+  depan memang jarang: paling sering di chunk awal S0, chunk gol G0, dan chunk datar tanpa musuh. Titik terendahnya
+  dihitung dari kamera (offset, pitch, FOV) sehingga objek hanya mengisi sekitar seperlima atas layar, di atas garis
+  pandang ke pemain (`nearScreenFraction`).
+- **Blur dekat (opsi b, tanpa DoF Bokeh):** DoF Gaussian Batch 1 dipertahankan untuk latar jauh. Objek depan dibuat
+  tampak lembut dengan material siluet `URP/Unlit` gelap yang 15% transparan, tanpa bayangan, dan bergerak cepat di layar
+  karena dekat kamera. Bokeh tidak dipilih karena lebih mahal (beberapa pass dengan banyak sampel per piksel) dan butuh
+  fokus yang tepat sekitar 17 unit: saat kamera menyesuaikan jarak atau pemain melompat, level bisa ikut kabur.
+- **Render:** tanpa collider di semua dekorasi. Lapisan jauh dan depan tidak memberi bayangan (`ShadowCastingMode.Off`);
+  lapisan tengah memberi dan menerima bayangan, tetapi matahari menyinari ke arah +Z sehingga bayangannya jatuh ke meja,
+  bukan ke level. Dekorasi tengah per chunk digabung dengan `StaticBatchingUtility.Combine`; material memakai GPU
+  instancing (di URP, SRP Batcher tetap yang utama). Jendela `M_Backdrop_Far_Glow` diberi emisi HDR agar tertangkap Bloom.
+- **Keterbacaan:** siluet dekorasi sengaja dibedakan dari objek interaktif. Gunting tertutup bergagang abu-biru tanpa
+  wajah (musuh Gunting terbuka, cokelat-oranye). Kancing lila keabuan bersandar miring tanpa jahitan oranye (Jangkar
+  biru muda menghadap kamera). Gulungan rebah tanpa tiang (Checkpoint bertiang). Bantalan jarum persegi berkepala
+  pipih (Penjaga bulat hijau berkepala bola).
+- **Menyetel:** semua angka ada di `BackdropLibrary` (Inspector): Z, faktor parallax, peluang jendela/rak, jarak antar
+  dekorasi, peluang dan tinggi objek depan, warna siluet. Warna material ada di tabel `Palette` di `BackdropSetup.cs`.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/backdrop_mid_build.py -- <root proyek>`
+  (juga `backdrop_far_build.py` dan `backdrop_near_build.py`), lalu jalankan ulang **Untai > Setup Backdrop**.
 
 ## Mekanik Benang
 
