@@ -79,6 +79,15 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   (BFS dan jarak checkpoint tahan satu gigitan Ngengat)
 - [x] Model pemain **Gelendong** (kumparan kayu ber-rig) dengan animasi Idle, Run, Jump, Fall, Land, Swing
 - [x] Model **Penjaga** (bantal jarum ber-rig) dengan animasi Walk, Run, Look, AttackWindup, AttackLunge, Retreat
+- [x] Model **Gunting** (gunting jahit berwajah kancing) dengan bilah yang dibuka-tutup kode
+- [x] Model **Ngengat** (pompom flanel bersayap kain) dengan sayap yang dikepakkan kode
+- [x] Model **Jangkar** (kancing kayu berjahit silang) dengan muka kancing yang menyala saat terjangkau
+- [x] Model **Checkpoint** (tiang gulungan) dengan lilitan benang yang berubah hijau dan berputar saat aktif
+- [x] Model **Pickup** gulungan benang (bola wol merah muda ditusuk jarum)
+- [x] Model **Peti tarik** (kotak jahit berpanel) dengan panel kain yang menyala saat bisa dikait
+- [x] Model **Jebakan** (bantalan flanel merah ditancapi jarum tegak)
+- [x] Model **Goal** (gerbang tumpukan gulungan) dengan medali kancing emas yang berputar
+- [x] Model **Platform** (gulungan kain di papan) yang disusun 9-slice per ukuran tanpa melar
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -141,7 +150,8 @@ Sebagian besar pengaturan sudah otomatis. Yang masih perlu dilakukan sendiri:
 ## Prefab dan PrefabLibrary
 
 ```
-Assets/Prefabs/Characters/  Player.prefab   Enemy.prefab
+Assets/Prefabs/Characters/  Player.prefab   Enemy.prefab    Scissors.prefab (dibuat menu Setup Gunting Model)
+                            Moth.prefab (dibuat menu Setup Ngengat Model)
 Assets/Prefabs/Level/       Platform.prefab Checkpoint.prefab Goal.prefab Trap.prefab KillZone.prefab PullCrate.prefab
 Assets/Prefabs/Thread/      Anchor.prefab   ThreadPickup.prefab
 Assets/Data/Resources/Untai/PrefabLibrary.asset   (referensi semua prefab + ukuran dasar platform)
@@ -149,7 +159,7 @@ Assets/Data/Resources/Untai/PrefabLibrary.asset   (referensi semua prefab + ukur
 
 - **Cara kerja:** `GameDirector` memegang referensi `PrefabLibrary` dan `GameplayParameters` di Inspector.
   Builder runtime (`LevelBuilder`, `ChunkBuilder`, `EnemySpawner`, `PlayerMotor.Spawn`) meng-*Instantiate*
-  prefab dari slot pustaka; posisi dan skala platform tetap dari data chunk. Jika pustaka atau slot kosong,
+  prefab dari slot pustaka; posisi dan ukuran platform tetap dari data chunk. Jika pustaka atau slot kosong,
   builder membuat primitif dari kode (fallback), jadi game tetap jalan.
 - **Mengubah warna:** edit material di `Assets/Materials` (misal `M_PlatformHard`, `M_EnemyChase`) atau ganti
   field material pada komponen prefab (`PlatformVisual`, `EnemyBrain`, `Anchor`, `Checkpoint`).
@@ -245,6 +255,315 @@ Assets/Art/Characters/Penjaga/AC_Penjaga.controller   dibuat oleh menu setup
 
   Saat menggabung ulang potongan, kain badan harus menjadi objek aktif agar tetap di slot material pertama.
   Potongan sebelum digabung tersimpan di koleksi tersembunyi `Penjaga_Parts_Backup`.
+
+## Model Gunting (Kancing Galak)
+
+Gunting berupa gunting jahit dengan bilah baja lebar dan gagang kayu walnut yang cincinnya dililit benang
+oranye. Kepala sekrupnya adalah kancing kayu besar berwajah: mata melirik ke ujung bilah, alis marah, dan
+mulut cemberut. Wajah ada di sekrup sehingga selalu tegak dan terlihat walau bilah terbuka lebar. Desain
+orisinal untuk Untai.
+
+```
+Art/Blender/Gunting.blend                        sumber model (di luar Assets)
+Art/Blender/scripts/gunting_build.py             skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/gunting_preview.png          render preview (patrol 14 derajat, ancang-ancang 45 derajat, serong)
+Assets/Art/Characters/Gunting/Gunting.fbx        hasil ekspor untuk Unity
+Assets/Prefabs/Characters/Scissors.prefab        dibuat oleh menu setup
+```
+
+- **Ukuran:** panjang sekitar 1,02 unit (ujung bilah +0,56, cincin -0,46 dari sekrup), tinggi 0,38 saat tertutup,
+  tebal 0,17 termasuk wajah. Kira-kira sebesar primitif lama (bilah 0,95), sehingga jangkauan potong tetap masuk akal.
+- **Struktur:** statis, tanpa armature. `Hub` (kancing berwajah) diam; `BladeA` (bilah atas) dan `BladeB` (bilah
+  bawah) berpivot tepat di sekrup dengan rotasi lokal identitas saat tertutup. Gagang (`HandleA`, `HandleB`)
+  adalah anak bilahnya, jadi ikut berputar. `ScissorsBrain` tetap membuka-tutup bilah dengan
+  `Euler(0, 0, ±open)`.
+- **Warna state:** renderer `BladeA` dan `BladeB` hanya berisi baja (satu slot material), sehingga
+  `sharedMaterial` per state dan kedipan putih-merah saat Strike hanya mewarnai bilah. Gagang, benang, dan
+  kancing tetap netral.
+- **Pemasangan:** jalankan menu **Untai > Setup Gunting Model**. Menu ini:
+  - mengatur impor FBX (statis, tanpa animasi, `bakeAxisConversion`);
+  - membuat `Scissors.prefab` berisi `ScissorsVisual` dan child `Model` (tanpa rotasi; FBX sudah menghadap kamera);
+  - mengisi slot `scissors` di `PrefabLibrary`.
+
+  Aman diulang setelah ekspor ulang. Bila slot kosong atau prefab tidak lengkap, `ScissorsBrain.Create` kembali
+  membuat bola dan dua kubus seperti sebelumnya.
+- **`ScissorsVisual`:** komponen di root prefab yang menyimpan transform `bladeA`/`bladeB` dan renderer
+  bilahnya. `ScissorsBrain.Create` mengambil referensi dari sini.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/gunting_build.py -- <root proyek>`.
+  Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
+  Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
+
+## Model Ngengat (Pompom Flanel)
+
+Ngengat berupa pompom flanel bulat berbulu dengan mata hitam besar berkilat, kelopak miring yang membuatnya
+tampak nakal, seringai miring dengan dua gigi tonggos, dan seutas benang oranye curian yang menjuntai dari
+mulutnya. Sayapnya potongan flanel krem dan karamel berjahit jelujur, dengan kancing kayu yang dijahit silang
+benang oranye sebagai "mata" sayap; sayap belakang kiri bekas tergigit. Antena berbulu dan empat kaki kecil
+menjuntai di bawah badan. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Ngengat.blend                        sumber model (di luar Assets)
+Art/Blender/scripts/ngengat_build.py             skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/ngengat_preview.png          render preview (sayap naik, sayap turun, serong)
+Assets/Art/Characters/Ngengat/Ngengat.fbx        hasil ekspor untuk Unity
+Assets/Prefabs/Characters/Moth.prefab            dibuat oleh menu setup
+```
+
+- **Ukuran:** badan sekitar 0,49 x 0,50 unit (tebal 0,42), bentang sayap sekitar 1,32 unit saat netral, tinggi
+  dari ujung benang sampai ujung antena sekitar 0,70 (y -0,32 sampai +0,38). Kira-kira sebesar primitif lama
+  (badan 0,5, bentang 1,25), dan label aksi di y +0,9 tetap di atas antena.
+- **Pivot:** pusat badan di origin, sama dengan bola primitif lama, jadi posisi sarang dan jarak sentuh 0,9
+  tidak berubah. Ngengat tidak punya collider.
+- **Struktur:** statis, tanpa armature. `Body` (badan pompom), `Face` (mata, mulut, gigi, benang), `Antennae`,
+  `Legs`, `WingL`, dan `WingR` adalah objek terpisah di bawah `Model`. Sayap terbentang di bidang XY (menghadap
+  kamera) dengan pivot tepat di pangkal sayap, di belakang badan (x ±0,10, y +0,03, z +0,075 dalam koordinat
+  Unity), rotasi lokal identitas saat netral. `MothBrain.Flap` tetap memutar sayap dengan `Euler(0, 0, ±a)`
+  sehingga kepakan terlihat penuh dari kamera.
+- **Warna aksi:** renderer `Body` hanya berisi badan berbulu (satu slot material), sehingga `sharedMaterial` per
+  aksi (Wander, Makan benang, Kabur, Pulang) dan warna KO mewarnai seluruh pompom. Wajah, antena, kaki, dan sayap
+  tetap netral.
+- **Pemasangan:** jalankan menu **Untai > Setup Ngengat Model**. Menu ini:
+  - mengatur impor FBX (statis, tanpa animasi, `bakeAxisConversion`);
+  - membuat `Moth.prefab` berisi `MothVisual` dan child `Model` (tanpa rotasi; FBX sudah menghadap kamera);
+  - mengisi slot `moth` di `PrefabLibrary`.
+
+  Aman diulang setelah ekspor ulang. Bila slot kosong atau prefab tidak lengkap, `MothBrain.Create` kembali
+  membuat bola dan dua kubus seperti sebelumnya.
+- **`MothVisual`:** komponen di root prefab yang menyimpan `bodyRenderer`, `wingL`, dan `wingR`.
+  `MothBrain.Create` mengambil referensi dari sini.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/ngengat_build.py -- <root proyek>`.
+  Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
+  Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
+
+## Model Jangkar (Kancing Kait)
+
+Jangkar berupa kancing kayu besar berlubang empat yang menghadap kamera, dijahit silang benang oranye di
+tengahnya, dengan jahitan jelujur di bibir kayu dan cincin kuningan kecil di tepi atas sebagai "mata" kait.
+Benang pemain terkait tepat di silang jahitan, jadi terbaca seperti benang yang dimasukkan ke lubang kancing.
+Desain orisinal untuk Untai.
+
+```
+Art/Blender/Jangkar.blend                        sumber model (di luar Assets)
+Art/Blender/scripts/jangkar_build.py             skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/scripts/untai_common.py              helper bersama skrip model statis (bmesh, preview, ekspor)
+Art/Blender/preview/jangkar_preview.png          render preview (idle, terjangkau, serong)
+Assets/Art/Thread/Jangkar/Jangkar.fbx            hasil ekspor untuk Unity
+```
+
+- **Ukuran:** diameter 0,70 unit (0,79 dengan cincin kait di atas), tebal 0,16. Sedikit lebih besar dari bola
+  primitif lama (0,6) supaya mudah dibidik. Sekitar 7,8 ribu segitiga.
+- **Pivot dan skala:** pusat kancing di origin, sama dengan pusat transform `Anchor`, jadi titik kait benang,
+  jangkauan, dan posisi patroli Gunting (1,1 unit di atas) tidak berubah. Root `Anchor.prefab` tetap berskala
+  0,6, jadi child `Model` diberi skala kebalikannya (1/0,6) agar tampil 1:1. Jangkar tidak punya collider.
+- **Struktur:** statis, tanpa armature. `Face` (muka kancing) dan `Rim` (bibir kayu, lubang, jahitan, cincin
+  kuningan) adalah objek terpisah di bawah `Model`.
+- **Warna terjangkau:** renderer `Face` hanya berisi muka kancing (satu slot material) dan menjadi
+  `Anchor.targetRenderer`, jadi `idleMaterial` (biru muda) dan `highlightMaterial` (kuning) mewarnai muka
+  kancing. Bibir kayu dan benang tetap netral.
+- **Pemasangan:** jalankan menu **Untai > Setup Jangkar Model**. Menu ini:
+  - mengatur impor FBX (statis, tanpa animasi, `bakeAxisConversion`);
+  - membuang renderer bola dari root `Anchor.prefab` (dibuang, bukan dimatikan) dan memasang child `Model`
+    (tanpa rotasi; FBX sudah menghadap kamera);
+  - mengarahkan `targetRenderer` ke `Face` dan memasang `idleMaterial` di sana.
+
+  Bila `Anchor.prefab` belum ada, menu menjalankan `PrefabBuilder.BuildAssets` dulu. Aman diulang setelah
+  ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/jangkar_build.py -- <root proyek>`.
+  Skrip membangun ulang model, merender preview, menyimpan `.blend`, mengekspor FBX (objek model saja, Apply
+  Scalings "FBX All", Forward -Z, Up Y, tanpa leaf bones), lalu memverifikasi dengan impor ulang.
+
+## Model Checkpoint (Tiang Gulungan)
+
+Checkpoint berupa tiang kayu bubut di atas alas bundar berlapis flanel hijau berjahit jelujur. Di puncaknya
+gulungan benang besar berdiri tegak di pin kuningan, seperti pin gulungan mesin jahit, dengan dua piringan kayu
+bertakik. Di ketinggian 1 unit ada pasak kayu yang menjorok ke kamera, dililit ujung benang oranye yang turun dari
+gulungan: di sinilah simpul benang pemain (`ThreadKnot`) tertambat. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Checkpoint.blend                     sumber model (di luar Assets)
+Art/Blender/scripts/checkpoint_build.py          skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/checkpoint_preview.png       render preview (idle, aktif, serong)
+Assets/Art/Level/Checkpoint/Checkpoint.fbx       hasil ekspor untuk Unity
+```
+
+- **Ukuran:** tinggi 1,96 unit (gulungan di y 1,42 sampai 1,78, pusat y 1,6 seperti primitif lama), alas
+  selebar 0,84, piringan selebar 0,72. Pasak menjorok sampai z -0,57. Semua di dalam trigger 1,2 x 2,5 x 3.
+  Sekitar 23 ribu segitiga.
+- **Pivot:** di tanah, di tengah tiang. Pasak tambat tepat di y 1 (`Checkpoint.tetherHeight`), dan ujungnya
+  berada di dalam simpul benang yang digambar di z -0,6 (`ThreadRenderer.LineZ`).
+- **Struktur:** statis, tanpa armature. `Base` (alas, tiang, pin, pasak, ujung benang) diam. `Reel` (dua
+  piringan) berpivot di pusat gulungan dengan sumbu putar Y lokal, dan `Spool` (lilitan benang) adalah anaknya.
+- **Warna aktif:** renderer `Spool` hanya berisi lilitan benang (satu slot material) dan menjadi
+  `Checkpoint.spool`, jadi `idleMaterial` (abu) dan `activeMaterial` (hijau) mewarnai seluruh lilitan. Helai
+  lilitan silang membuat putaran gulungan terlihat.
+- **`CheckpointVisual`:** komponen di root prefab yang memutar `Reel` saat checkpoint aktif: cepat sesaat
+  setelah disentuh (`burstSpeed`), lalu melambat ke putaran pelan (`activeSpeed`). Murni visual.
+- **Pemasangan:** jalankan menu **Untai > Setup Checkpoint Model**. Menu ini:
+  - mengatur impor FBX (statis, tanpa animasi, `bakeAxisConversion`);
+  - membuang child primitif `Pole` dan `Spool` dari `Checkpoint.prefab` dan memasang child `Model`;
+  - mengarahkan `spool` ke renderer `Spool` dan memasang `idleMaterial` di sana;
+  - menambahkan `CheckpointVisual`.
+
+  Trigger dan `Checkpoint` tidak disentuh. Aman diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/checkpoint_build.py -- <root proyek>`.
+
+## Model Pickup Gulungan Benang (Bola Wol)
+
+Pickup berupa bola wol merah muda yang dililit helai-helai benang dari berbagai arah, ditusuk jarum jahit perak
+serong yang lubangnya berisi seutas benang oranye, dengan ekor benang yang menjuntai dan melingkar keriting.
+Bentuknya bulat dan detailnya tersebar ke semua sisi, jadi tetap menarik saat diputar kode. Desain orisinal
+untuk Untai.
+
+```
+Art/Blender/Pickup.blend                         sumber model (di luar Assets)
+Art/Blender/scripts/pickup_build.py              skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/pickup_preview.png           render preview (tiga sudut putar)
+Assets/Art/Thread/Pickup/Pickup.fbx              hasil ekspor untuk Unity
+```
+
+- **Ukuran:** bola sekitar 0,47 unit, 0,52 dengan helai terluar; jarum menonjol sampai 0,35 dari pusat dan ekor
+  benang sampai 0,32 di bawah pusat. Sekitar 35 ribu segitiga.
+- **Pivot dan skala:** pusat bola di origin, sama dengan pusat transform `ThreadPickup`. Root
+  `ThreadPickup.prefab` tetap berskala 0,45 dengan `SphereCollider` trigger, jadi child `Model` diberi skala
+  kebalikannya (1/0,45) agar tampil 1:1 dan collider tidak berubah.
+- **Struktur:** statis, tanpa armature. `Ball` (inti, lilitan, ekor) dan `Needle` (jarum dan benang oranye) di
+  bawah `Model`. Tidak ada bagian yang berganti warna; `ThreadPickup` tetap memutar pickup di sumbu Y dunia dan
+  membuatnya naik-turun.
+- **Pemasangan:** jalankan menu **Untai > Setup Pickup Model**. Menu ini mengatur impor FBX (statis, tanpa
+  animasi, `bakeAxisConversion`), membuang renderer bola dan child `Ring` dari `ThreadPickup.prefab`, lalu
+  memasang child `Model`. Collider trigger dan `ThreadPickup` tidak disentuh. Bila prefab belum ada, menu
+  menjalankan `PrefabBuilder.BuildAssets` dulu. Aman diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/pickup_build.py -- <root proyek>`.
+
+## Model Peti Tarik (Kotak Jahit Berpanel)
+
+Peti tarik berupa kotak jahit berangka kayu walnut dengan panel kain berlapis (quilting 3 x 3) di keempat sisi,
+jahitan silang oranye di titik temu alur, sudut kuningan, tutup papan datar, dan label kain. Di tengah depan ada
+cincin tarik kuningan: di situlah benang pemain dikait saat menarik peti. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Peti.blend                           sumber model (di luar Assets)
+Art/Blender/scripts/peti_build.py                skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/peti_preview.png             render preview (idle, bisa dikait, serong)
+Assets/Art/Level/Peti/Peti.fbx                   hasil ekspor untuk Unity
+```
+
+- **Ukuran:** tepat kubus 1,2 (`PullCrate.DefaultSize`), sudut kuningan dan kaki menonjol paling jauh 0,005.
+  Sisi atas adalah tutup papan datar tepat di +0,6 dari pusat (1,2 dari dasar), jadi pemain bisa berdiri di
+  atasnya. Hanya cincin tarik yang menonjol 0,04 ke arah kamera; kiri-kanan (arah tarikan) rata.
+  Sekitar 18 ribu segitiga.
+- **Pivot dan skala:** pivot di tengah kubus. Root `PullCrate.prefab` tetap berskala 1,2 dengan `BoxCollider`
+  1 dan `Rigidbody` kinematic, jadi child `Model` diberi skala kebalikannya (1/1,2). Collider tidak berubah.
+- **Struktur:** statis, tanpa armature. `Panels` (panel kain keempat sisi) dan `Frame` (rangka, tutup,
+  kuningan, cincin, label, jahitan) di bawah `Model`.
+- **Warna bisa dikait:** renderer `Panels` hanya berisi panel kain (satu slot material) dan menjadi
+  `PullCrate.targetRenderer`, jadi `idleMaterial` (cokelat) dan `highlightMaterial` (kuning) mewarnai keempat
+  panel. Rangka kayu gelap tetap netral sehingga kontras.
+- **Pemasangan:** jalankan menu **Untai > Setup Peti Model**. Menu ini mengatur impor FBX (statis, tanpa animasi,
+  `bakeAxisConversion`), membuang renderer kubus dari root `PullCrate.prefab`, memasang child `Model`, lalu
+  mengarahkan `targetRenderer` ke `Panels` dan memasang `idleMaterial` di sana. Collider, `Rigidbody`, dan
+  `PullCrate` tidak disentuh. Bila prefab belum ada, menu menjalankan `PrefabBuilder.BuildAssets` dulu. Aman
+  diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/peti_build.py -- <root proyek>`.
+  Skrip menolak model yang sisi atasnya tidak tepat di +0,6.
+
+## Model Jebakan (Bantalan Jarum)
+
+Jebakan berupa bantalan flanel merah memanjang di atas papan kayu, ditancapi 20 jarum jahit perak yang ujung
+tajamnya menghadap ke atas dalam baris berselang-seling, beberapa masih berbenang oranye. Sisi bantalan berjahit
+zig-zag krem dengan dua jahitan silang besar di depan sebagai tanda bahaya. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Jebakan.blend                        sumber model (di luar Assets)
+Art/Blender/scripts/jebakan_build.py             skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/jebakan_preview.png          render preview (depan, samping, serong)
+Assets/Art/Level/Jebakan/Jebakan.fbx             hasil ekspor untuk Unity
+```
+
+- **Ukuran:** papan 1,0 x 1,8 (x dan kedalaman z), bantalan setinggi 0,17, ujung jarum tertinggi 0,58. Muat di
+  trigger 1,1 x 0,6 x 2 (center y 0,3); skrip build menolak model yang keluar dari kotak itu. Jarum berselang-seling
+  sehingga dari kamera samping terlihat sebagai deretan duri yang rapat. Sekitar 6 ribu segitiga.
+- **Pivot:** di tanah, di tengah papan, sama dengan root `Trap`.
+- **Struktur:** statis, tanpa armature. `Base` (papan, bantalan, jahitan) dan `Needles` (jarum dan benang) di
+  bawah `Model`. Tidak ada bagian yang berganti warna.
+- **Pemasangan:** jalankan menu **Untai > Setup Jebakan Model**. Menu ini mengatur impor FBX (statis, tanpa
+  animasi, `bakeAxisConversion`), membuang ketiga kubus `Spike` dari `Trap.prefab`, lalu memasang child `Model`.
+  Trigger dan `Trap` tidak disentuh. Aman diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/jebakan_build.py -- <root proyek>`.
+
+## Model Goal (Gerbang Gulungan)
+
+Goal berupa gerbang dari dua tiang tumpukan gulungan benang (krem, hijau sage, oranye) di atas alas kayu,
+dengan palang kayu yang dililit benang oranye, untaian bendera flanel segitiga (koral, kuning, toska) di bawah
+palang, dan medali kancing emas besar berjahit silang di puncak. Medali berputar pelan seperti hadiah yang menunggu.
+Desain orisinal untuk Untai.
+
+```
+Art/Blender/Goal.blend                           sumber model (di luar Assets)
+Art/Blender/scripts/goal_build.py                skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/goal_preview.png             render preview (depan, medali berputar, serong)
+Assets/Art/Level/Goal/Goal.fbx                   hasil ekspor untuk Unity
+```
+
+- **Ukuran:** lebar 2,1 unit (palang), tinggi sekitar 3,3 sampai mata medali. Tiang berpusat di x ±0,8 seperti
+  primitif lama; celah antar tiang sekitar 1,2 dan palang mulai di y 2,55, jadi pemain setinggi 2 lewat dengan
+  leluasa. Kedalaman 0,5, jauh di dalam trigger 1,6 x 3 x 3. Sekitar 44 ribu segitiga.
+- **Pivot:** di tanah, di tengah gerbang, sama dengan root `Goal`. Label "GOAL" (TextMesh) tetap di y 3,8, di
+  atas medali.
+- **Struktur:** statis, tanpa armature. `Gate` (tiang, palang, bendera) diam. `Medal` berpivot di pusat medali
+  (y 2,98) dan kedua sisinya berhias, karena berputar.
+- **`GoalVisual`:** komponen di root prefab yang memutar `Medal` di sumbu Y lokal (`spinSpeed`) dan
+  menaikturunkannya sedikit (`bobHeight`, `bobSpeed`). Murni visual.
+- **Pemasangan:** jalankan menu **Untai > Setup Goal Model**. Menu ini mengatur impor FBX (statis, tanpa
+  animasi, `bakeAxisConversion`), membuang kubus `PostL`, `PostR`, dan `Top` dari `Goal.prefab`, memasang child
+  `Model`, lalu menambahkan `GoalVisual`. Trigger, label, dan `Goal` tidak disentuh. Aman diulang setelah
+  ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/goal_build.py -- <root proyek>`.
+
+## Model Platform (Gulungan Kain)
+
+Platform berupa kain yang digulung pada papan karton: kain berwarna tingkat (hijau sage, biru keabuan, ungu)
+menutupi badan pilar dengan lapisan lipatan mendatar, ujung karton krem di kiri-kanan memisahkan platform yang
+menempel, dan pita ukur kuning bergaris di tepi atas depan menandai garis pijakan. Platform yang lebar diberi
+label kertas bertali oranye dan jarum pentul. Desain orisinal untuk Untai.
+
+```
+Art/Blender/Platform.blend                       sumber model (di luar Assets)
+Art/Blender/scripts/platform_build.py            skrip yang membangun model, render preview, dan ekspor FBX
+Art/Blender/preview/platform_preview.png         render preview (kamera game, close-up, serong atas)
+Assets/Art/Level/Platform/Platform.fbx           hasil ekspor untuk Unity
+```
+
+- **Teknik 9-slice:** platform punya lebar 1,5 sampai 16 dan tinggi pilar 2 sampai 11, jadi model tidak bisa
+  diskalakan begitu saja. `Body` dimodel pada ukuran acuan 4 x 4 x 3; `PlatformVisual.Resize` menggeser vertex
+  sehingga tepi kiri-kanan 0,32, atas 0,45, dan bawah 0,15 tetap ukurannya, sedangkan bagian tengah direntang.
+  Warna polos tidak tampak melar. Kedalaman mengikuti `PrefabLibrary.platformDepth`.
+- **Detail yang disebar, tidak direntang:** `Fold` (lapisan kain, direntang di X saja, diulang ke bawah dengan
+  jarak tak beraturan yang berulang), `TickMajor`/`TickMinor` (garis ukur setiap 0,25, selang-seling), `Tag`
+  (lebar 2,5 ke atas, dekat tepi kiri), dan `Pin` (lebar 5 ke atas, dekat tepi kanan).
+- **Mesh:** semua bagian digabung menjadi satu mesh dengan submesh per material, di-cache per ukuran dan dipakai
+  bersama oleh platform yang ukurannya sama. Submesh 0 adalah kain, jadi `PlatformVisual.SetTier` tetap
+  mengganti warna tingkat lewat `easyMaterial`, `mediumMaterial`, dan `hardMaterial`.
+- **Collider:** root tidak lagi diskalakan. `Resize` memberi `BoxCollider` root ukuran platform, sehingga batas
+  dunianya sama persis dengan kubus 1x1x1 berskala lama dan validasi BFS tidak berubah. Bila model belum
+  dipasang (prefab lama atau fallback primitif), `ChunkBuilder` tetap menskalakan kubus seperti dulu.
+- **Pivot:** di pusat kotak, sama dengan root `Platform`. Model acuan berisi sekitar 2 ribu segitiga.
+- **Pemasangan:** jalankan menu **Untai > Setup Platform Model**. Menu ini mengatur impor FBX (statis,
+  `bakeAxisConversion`, Read/Write menyala karena vertex dibaca saat runtime), membuang kubus di root
+  `Platform.prefab`, membuat child `Model` (MeshFilter + MeshRenderer), lalu mengisi bagian model, matriks
+  transform tiap bagian terhadap root FBX, dan urutan material di `PlatformVisual`. Matriks itu wajib karena
+  ekspor Blender menaruh koreksi sumbu di rotasi objek, bukan di vertex. Aman diulang setelah ekspor ulang.
+- **Ekspor ulang dari Blender:** jalankan
+  `blender --background --factory-startup --python Art/Blender/scripts/platform_build.py -- <root proyek>`.
+  Aturan susun di skrip (konstanta dan fungsi `layout`) harus tetap sama dengan `PlatformVisual.cs`.
 
 ## Mekanik Benang
 

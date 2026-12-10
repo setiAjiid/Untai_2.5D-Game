@@ -84,8 +84,10 @@ namespace Untai.Level
                     ? Prims.Spawn(platformPrefab, center, root)
                     : Prims.Box("Platform", center, size, PlatformVisual.DefaultTierColors[(int)def.tier], root);
                 go.name = "Platform " + i;
-                go.transform.localScale = size;
+                // Model 9-slice: collider diberi ukuran size dan mesh disusun tanpa melar (batas dunia sama).
+                // Tanpa model (primitif atau prefab lama): kubus 1x1x1 diskalakan seperti sebelumnya.
                 var visual = go.GetComponent<PlatformVisual>();
+                if (visual == null || !visual.Resize(size)) go.transform.localScale = size;
                 if (visual != null) visual.SetTier((int)def.tier);
             }
 
