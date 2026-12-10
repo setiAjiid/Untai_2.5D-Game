@@ -82,6 +82,8 @@ namespace Untai.Level
         public event Action<EnemySpawnInfo> EnemySpawnRequested;
         /// <summary>Level baru mulai dibangun (enemy lama perlu dibersihkan).</summary>
         public event Action LevelCleared;
+        /// <summary>Chunk selesai dibangun (dipakai dekorasi latar; tidak memengaruhi gameplay).</summary>
+        public event Action<BuiltChunk> ChunkBuilt;
 
         List<ChunkDefinition> _library;
         ChunkAssembler _assembler;
@@ -307,6 +309,7 @@ namespace Untai.Level
             _cursorX += def.width;
             _prevExit = def.exitHeight;
             _prevDef = special ? null : def;
+            ChunkBuilt?.Invoke(bc);
             return bc;
         }
 

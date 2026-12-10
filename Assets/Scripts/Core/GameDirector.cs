@@ -75,6 +75,8 @@ namespace Untai.Core
             Level.thread = Thread;
             Spawner = GetOrAdd<EnemySpawner>();
             Spawner.Bind(Level, Health);
+            // Latar berlapis (dekorasi murni visual, RNG sendiri): dipasang sebelum chunk pertama dirakit.
+            GetOrAdd<BackdropBuilder>().Bind(Level);
 
             var kill = killZone != null ? killZone : KillZone.FindOrCreate();
             kill.player = Health;
