@@ -36,6 +36,10 @@ namespace Untai.Data
         [Tooltip("Pickup gulungan benang (menambah panjang benang maksimum).")]
         public GameObject threadPickup;
 
+        [Header("Latar berlapis")]
+        [Tooltip("Dekorasi lapisan jauh, tengah, dan depan (menu Untai > Setup Backdrop). Kosong = primitif bawaan.")]
+        public BackdropLibrary backdrop;
+
         [Header("Ukuran dasar platform")]
         [Tooltip("Ketebalan platform pada sumbu Z.")]
         public float platformDepth = 3f;

@@ -24,5 +24,6 @@ MonoBehaviour:
   pullCrate: {fileID: 6369919360565159851, guid: cc01f0ef68667374fbf97b5aaabf4c20, type: 3}
   anchor: {fileID: 5033215933968342059, guid: 05e0d2e75fed9b24288a9ca7935d3ed4, type: 3}
   threadPickup: {fileID: 2818745372491495440, guid: 8755b8c3492e91448966c7ea6b77d5d1, type: 3}
+  backdrop: {fileID: 11400000, guid: fedae4138b52f264894068afb96d9274, type: 2}
   platformDepth: 3
   pillarBottom: -5

@@ -1,0 +1,124 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b25cf46ea245954fb6b7cafe960349b, type: 3}
+  m_Name: BackdropLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::Untai.Data.BackdropLibrary
+  enableFar: 1
+  enableMid: 1
+  enableNear: 1
+  farWall: {fileID: 2835357445224723536, guid: fca94162891619342a0909e418a26d3c, type: 3}
+  farWindow: {fileID: 7085064600952490005, guid: b259a793650de2943973a84985f05b1a, type: 3}
+  farShelf: {fileID: 6837263034551564076, guid: 49a193e38d5181446963b6018fcb72b5, type: 3}
+  farZ: 38
+  farTileWidth: 12
+  farWallScaleY: 1.2
+  farBaseY: -24
+  farReferenceCamY: 3.7
+  parallaxX: 0.75
+  parallaxY: 0.85
+  windowChance: 0.3
+  shelfChance: 0.2
+  windowBaseY: 27
+  shelfBaseY: 28
+  farDecorInset: 0.6
+  farMargin: 6
+  desk: {fileID: 5863441776994202090, guid: 8039aac2c7c6cfe41a3e1cf51b066509, type: 3}
+  deskTileWidth: 12
+  deskTopY: -4.5
+  deskZ: 5.5
+  deskExtraTiles: 3
+  midItems:
+  - label: MidShears
+    prefab: {fileID: 531995063801922161, guid: 6da989e94cdbbf941b28c69b9ffd0a25, type: 3}
+    weight: 0.8
+    zRange: {x: 5.5, y: 7.5}
+    scaleRange: {x: 0.75, y: 0.95}
+    yawRange: {x: -25, y: 25}
+    rollRange: {x: -12, y: 12}
+    footprint: 3
+    fallbackShape: 0
+    fallbackSize: {x: 0.5, y: 5.5, z: 0.2}
+    fallbackColor: {r: 0.55, g: 0.58, b: 0.61, a: 1}
+  - label: MidButton
+    prefab: {fileID: 7324720159293306560, guid: b2c4833bab34dd44e8397d195933cbee, type: 3}
+    weight: 1
+    zRange: {x: 4.5, y: 7.5}
+    scaleRange: {x: 0.9, y: 1.2}
+    yawRange: {x: -30, y: 30}
+    rollRange: {x: 0, y: 0}
+    footprint: 3.4
+    fallbackShape: 1
+    fallbackSize: {x: 3.2, y: 0.2, z: 3.2}
+    fallbackColor: {r: 0.52, g: 0.48, b: 0.57, a: 1}
+  - label: MidSpool
+    prefab: {fileID: 8699679019626264633, guid: 236fb4d7b8a9d6746ba609d6fb34925d, type: 3}
+    weight: 1.2
+    zRange: {x: 4.5, y: 7}
+    scaleRange: {x: 0.9, y: 1.15}
+    yawRange: {x: -25, y: 25}
+    rollRange: {x: 0, y: 0}
+    footprint: 5.4
+    fallbackShape: 1
+    fallbackSize: {x: 2.9, y: 2, z: 2.9}
+    fallbackColor: {r: 0.35, g: 0.47, b: 0.49, a: 1}
+  - label: MidPincushion
+    prefab: {fileID: 7851691318615203669, guid: baabf6aa16b23c84387c5bed21b76f11, type: 3}
+    weight: 0.8
+    zRange: {x: 3.5, y: 6.5}
+    scaleRange: {x: 0.9, y: 1.2}
+    yawRange: {x: -35, y: 35}
+    rollRange: {x: 0, y: 0}
+    footprint: 3
+    fallbackShape: 0
+    fallbackSize: {x: 2.6, y: 1.4, z: 2.6}
+    fallbackColor: {r: 0.46, g: 0.4, b: 0.48, a: 1}
+  - label: MidTape
+    prefab: {fileID: 4467566737635715931, guid: 2009d5f137c14d443b4823e686795c68, type: 3}
+    weight: 0.8
+    zRange: {x: 3.5, y: 6}
+    scaleRange: {x: 0.9, y: 1.15}
+    yawRange: {x: -20, y: 20}
+    rollRange: {x: 0, y: 0}
+    footprint: 5.8
+    fallbackShape: 1
+    fallbackSize: {x: 1.9, y: 0.3, z: 1.9}
+    fallbackColor: {r: 0.54, g: 0.48, b: 0.35, a: 1}
+  midGapRange: {x: 2.5, y: 7}
+  midMaxPerChunk: 3
+  nearItems:
+  - label: NearNeedle
+    prefab: {fileID: 3535058347987241593, guid: 803f5416941efab4fb4893688dc5e058, type: 3}
+    weight: 1
+    zRange: {x: -10, y: -6}
+    scaleRange: {x: 0.9, y: 1.2}
+    yawRange: {x: -15, y: 15}
+    rollRange: {x: -28, y: 28}
+    footprint: 1.2
+    fallbackShape: 0
+    fallbackSize: {x: 0.16, y: 6, z: 0.16}
+    fallbackColor: {r: 0.12, g: 0.12, b: 0.16, a: 1}
+  - label: NearRibbon
+    prefab: {fileID: 5698370628993217495, guid: 622276640c7ae5a42b229f7e26ad2d46, type: 3}
+    weight: 1
+    zRange: {x: -10, y: -6}
+    scaleRange: {x: 0.9, y: 1.15}
+    yawRange: {x: -25, y: 25}
+    rollRange: {x: -8, y: 8}
+    footprint: 1.2
+    fallbackShape: 0
+    fallbackSize: {x: 0.8, y: 7, z: 0.05}
+    fallbackColor: {r: 0.12, g: 0.12, b: 0.16, a: 1}
+  nearChance: 0.6
+  nearEnemyMargin: 4
+  nearMothRadius: 9
+  nearScreenFraction: 0.55
+  nearColor: {r: 0.12, g: 0.12, b: 0.16, a: 0.85}
