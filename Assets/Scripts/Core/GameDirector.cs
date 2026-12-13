@@ -100,6 +100,8 @@ namespace Untai.Core
             // efek partikel bertema kain/wol dari pool yang dibuat sekali lewat VfxDirector.
             // Squash and stretch Gelendong (tulang Spool) setelah Animator.
             if (Player.GetComponent<PlayerSquash>() == null) Player.gameObject.AddComponent<PlayerSquash>();
+            // Bayangan bulat penanda titik pendaratan.
+            if (Player.GetComponent<Fx.BlobShadow>() == null) Player.gameObject.AddComponent<Fx.BlobShadow>();
             Feel = GetOrAdd<Fx.GameFeel>();
             Feel.Bind(Player, Camera.main);
             Vfx = GetOrAdd<Fx.VfxDirector>();
