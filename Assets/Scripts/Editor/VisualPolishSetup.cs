@@ -27,7 +27,7 @@ namespace Untai.EditorTools
     /// Menu ini tidak menyentuh prefab, chunk, atau skrip runtime.
     ///
     /// Untai > Setup Visual Polish (Batch 1): latar skybox gradien dan fog, matahari dan ambient, tekstur dan material
-    /// benang wol di Player.prefab, lalu menjalankan seluruh langkah Setup Post Processing di atas.
+    /// benang wol di Player.prefab (lalu Setup Thread Polish), dan seluruh langkah Setup Post Processing di atas.
     ///
     /// Angka-angka sengaja dikumpulkan sebagai konstanta di bawah supaya mudah disetel.
     /// </summary>
@@ -185,6 +185,8 @@ namespace Untai.EditorTools
             var skyMat = BuildSkyMaterial();
             var yarnMat = BuildYarnMaterial();
             AssignYarnToPlayer(yarnMat);
+            // BuildYarnMaterial mengembalikan M_ThreadYarn ke tekstur T_Yarn lama; pasang ulang polish benang.
+            ThreadPolishSetup.Apply();
             ConfigureMainSceneLighting(skyMat);
             ApplyPostProcessing();
 

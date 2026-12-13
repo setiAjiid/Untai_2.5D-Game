@@ -178,7 +178,9 @@ namespace Untai.EditorTools
             { "Pickup-Pickup_Needle", Bahan.Logam },
 
             // ---- Milik menu lain (shader bukan URP Lit): tidak disentuh
-            { "M_ThreadYarn", Bahan.Lewati }, // URP Particles/Unlit, Setup Visual Polish
+            { "M_ThreadYarn", Bahan.Lewati }, // URP Particles/Simple Lit, Setup Thread Polish
+            { "M_ThreadYarnOutline", Bahan.Lewati }, // URP Particles/Unlit, Setup Thread Polish
+            { "M_ThreadFiberFx", Bahan.Lewati }, // URP Particles/Unlit transparan, Setup Thread Polish
         };
 
         [MenuItem("Untai/Setup Material Polish")]
