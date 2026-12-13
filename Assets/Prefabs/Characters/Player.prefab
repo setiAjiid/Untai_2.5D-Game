@@ -139,16 +139,57 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untai.Thread.ThreadRenderer
   width: 0.12
-  lineMaterial: {fileID: 2100000, guid: 4b20d1bce312edf4588c61982db3b491, type: 2}
+  fuzzWidthScale: 1.33
   twistLength: 0.25
-  woolColorTether: {r: 0.85, g: 0.55, b: 0.15, a: 1}
-  woolColor: {r: 1, g: 0.78, b: 0.3, a: 1}
-  tautColor: {r: 1, g: 0.15, b: 0.15, a: 1}
+  resampleSpacing: 0.1
   maxControlPoints: 96
   groundDrop: 0.88
   airDrop: 0.45
   maxSag: 0.35
   hookSag: 0.12
+  lineMaterial: {fileID: 2100000, guid: 4b20d1bce312edf4588c61982db3b491, type: 2}
+  outlineMaterial: {fileID: 2100000, guid: ef33fdce68255dd44b8cbf6e77a4bfbc, type: 2}
+  outlineWidth: 0.022
+  outlineColor: {r: 0.24, g: 0.14, b: 0.08, a: 1}
+  fiberMaterial: {fileID: 2100000, guid: d00350c2505cfe54c9a15f9f74f92fd4, type: 2}
+  woolColorTether: {r: 0.85, g: 0.55, b: 0.15, a: 1}
+  woolColor: {r: 1, g: 0.78, b: 0.3, a: 1}
+  tautColor: {r: 1, g: 0.15, b: 0.15, a: 1}
+  paleColor: {r: 0.96, g: 0.88, b: 0.74, a: 1}
+  lowThreshold: 0.2
+  lowMinWidth: 0.45
+  pulseMinHz: 1.2
+  pulseMaxHz: 3.2
+  pulseWidth: 0.25
+  pulseColor: {r: 1, g: 0.42, b: 0.32, a: 1}
+  pulseColorAmount: 0.45
+  tautShakeAmplitude: 0.03
+  tautShakeHz: 13
+  tautShakeLength: 1.6
+  tautShakeWaves: 1.5
+  tautBlendSpeed: 8
+  hookColor: {r: 1, g: 0.94, b: 0.66, a: 1}
+  hookColorAmount: 0.55
+  hookWidthScale: 1.3
+  biteFlashDuration: 0.15
+  biteFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  biteFlashRadius: 0.7
+  biteJerkDuration: 0.3
+  biteJerkAmplitude: 0.14
+  biteJerkRadius: 1.4
+  biteJerkHz: 9
+  biteFiberCount: 12
+  cutFallTime: 0.4
+  cutFadeTime: 0.2
+  cutThrowSpeed: 3
+  cutRecoil: 4
+  cutGravity: 16
+  cutPiecePoints: 14
+  cutPiecePoolSize: 4
+  cutFiberCount: 14
+  maxFxParticles: 48
+  hookFxCount: 10
+  releaseFxCount: 6
 --- !u!114 &5600012519099817570
 MonoBehaviour:
   m_ObjectHideFlags: 0
