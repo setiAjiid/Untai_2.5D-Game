@@ -9,7 +9,8 @@
 | `Assets/Scripts/DDA` | `Untai.DDA` | Pencatat performa, skor kesulitan, pemetaan parameter |
 | `Assets/Scripts/AI` | `Untai.AI` | Brain enemy (HFSM, Utility AI, FSM), Line of Sight, grid A*, steering |
 | `Assets/Scripts/Debug` | `Untai.DebugTools` | HUD debug dan tombol demo |
-| `Assets/Scripts/CameraRig` | `Untai.CameraRig` | Kamera samping |
+| `Assets/Scripts/CameraRig` | `Untai.CameraRig` | Kamera samping, screen shake dan zoom ayun (`CameraJuice`) |
+| `Assets/Scripts/Fx` | `Untai.Fx` | Game feel: efek partikel (`VfxDirector`), hitstop dan reduce motion (`GameFeel`), bayangan pendaratan |
 | `Assets/Scripts/Core` | `Untai.Core` | Event global, input, game loop, utilitas primitif, perbandingan seed (F10) |
 | `Assets/Scripts/Data` | `Untai.Data` | ScriptableObject parameter gameplay |
 | `Assets/Scripts/Editor` | `Untai.EditorTools` | Menu dan generator aset (khusus Editor) |

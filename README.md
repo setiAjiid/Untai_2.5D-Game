@@ -45,7 +45,8 @@ berupa primitif (kapsul dan kubus) sebagai placeholder.
 | Debug | `Assets/Scripts/Debug` | HUD debug dan tombol demo |
 | UI | `Assets/Scripts/UI` | `PlayerHud`: nyawa, bar benang, level dan seed, umpan balik damage |
 | Title | `Assets/Scripts/Title` | `TitleManager`: tombol Title Screen dan kolom seed opsional |
-| CameraRig | `Assets/Scripts/CameraRig` | Kamera follow samping |
+| CameraRig | `Assets/Scripts/CameraRig` | Kamera follow samping, screen shake dan zoom ayun |
+| Fx | `Assets/Scripts/Fx` | Game feel: efek partikel kain/wol, hitstop, reduce motion, bayangan pendaratan |
 | Core | `Assets/Scripts/Core` | `GameDirector` (perakit sistem dan game loop), event global, input, `GameLaunch` (seed dari Title Screen) |
 | Editor | `Assets/Scripts/Editor` | Menu Untai: generator chunk, prefab, material, dan isi scene |
 | Prefab | `Assets/Prefabs/{Characters,Level,Thread}` | Player, Enemy / Platform, Checkpoint, Goal, Trap, KillZone / Anchor, ThreadPickup |
@@ -102,7 +103,11 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   (menipis pucat lalu merah berdenyut, tegang bergetar, garis kait lebih terang dan tebal), kilat dan sentakan saat
   digigit Ngengat, potongan benang yang jatuh saat diputus Gunting, dan partikel serat wol lewat menu
   **Untai > Setup Thread Polish** (lihat [Tampilan benang](#tampilan-benang))
-- [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
+- [x] **Game feel**: debu kapas saat lompat dan mendarat, serat wol dan kedip putih saat kena damage, kilau dan
+  spiral benang saat pickup, konfeti benang di checkpoint dan goal, jejak angin saat lepas ayunan, debu melayang,
+  screen shake berbasis trauma, zoom saat berayun, hitstop, squash and stretch Gelendong, dan bayangan bulat penanda
+  pendaratan, dengan toggle `reduceMotion` (lihat [Game Feel](#game-feel)) lewat menu **Untai > Setup Game Feel FX**
+- [ ] Companion Utility AI, aset visual lain, audio (belum, opsional)
 
 ## Cara Menjalankan
 
@@ -1025,6 +1030,65 @@ tampil (F1). Garis digambar di atas semua objek:
 | Merah | Line of Sight terhalang, garis berhenti di titik tabrakan |
 | Cyan (oranye bila parsial) | Jalur A\* Ngengat; kotak = waypoint yang sedang dituju |
 | Kuning | Vektor kecepatan hasil steering Ngengat |
+
+## Game Feel
+
+Setiap aksi pemain diberi umpan balik visual supaya terasa berbobot dan terbaca. Semuanya murni presentasi:
+kecepatan, lompat, damage, AI, PCG, dan DDA tidak berubah. Komponen dipasang otomatis oleh `GameDirector` saat Play
+(scene dan prefab tidak diubah), berhenti berlangganan event di `OnDisable`, dan dibersihkan saat respawn, level
+baru, serta kembali ke Title Screen.
+
+```
+Assets/Scripts/Fx/GameFeel.cs             toggle reduceMotion, trauma shake dari event, hitstop
+Assets/Scripts/Fx/VfxDirector.cs          pool ParticleSystem (dibuat sekali) dan kedip putih damage
+Assets/Scripts/Fx/BlobShadow.cs           bayangan bulat penanda titik pendaratan
+Assets/Scripts/Fx/FxTextures.cs           tekstur partikel prosedural (dipakai menu dan fallback runtime)
+Assets/Scripts/CameraRig/CameraJuice.cs   screen shake (offset visual) dan zoom saat berayun
+Assets/Scripts/Player/PlayerSquash.cs     squash and stretch lewat skala tulang Spool
+Assets/Scripts/Editor/GameFeelSetup.cs    menu Untai > Setup Game Feel FX
+Assets/Art/Fx/                            T_FxPuff, T_FxSparkle, T_FxSoftDot, T_FxThreadBit, T_FxShadow + material M_Fx*
+Assets/Data/Resources/Untai/FxLibrary.asset   material yang dipakai VfxDirector dan BlobShadow
+```
+
+- **Event baru (notifikasi saja):** `PlayerMotor.Jumped`, `PlayerMotor.Landed(kecepatan jatuh)`,
+  `ThreadSwing.Released(denganDorongan)`, dan `GameEvents.ThreadPickedUp(posisi, bonus)`. Fisika gerak tidak berubah.
+- **Efek partikel** (`VfxDirector`, satu ParticleSystem per jenis efek, dipancarkan lewat `Emit` tanpa alokasi):
+  - Mendarat: kepulan debu kapas, jumlah dan ukuran naik dari `minLandSpeed` 3 ke `maxLandSpeed` 22. Lompat:
+    `jumpPuffCount` kepulan kecil di kaki.
+  - Kena damage: `damageFiberCount` serat wol warna benang beterbangan dan model berkedip putih selama
+    `flashDuration` 0,12 detik (emisi lewat MaterialPropertyBlock; hull outline tidak ikut).
+  - Pickup benang: kilau bintang additive (ikut Bloom) dan potongan benang merah muda yang naik berpilin (pool 3 sistem
+    spiral bergilir).
+  - Checkpoint aktif: `checkpointConfetti` potongan benang aneka warna (`confettiPalette`). Goal: `goalConfetti` 80
+    dengan lontaran `goalConfettiSpeed` 1,4 kali.
+  - Lepas ayunan dengan Space: garis angin tipis (stretched billboard) selama `streakDuration` 0,28 detik.
+  - Ambient: satu sistem debu melayang ringan yang mengikuti kamera (`ambientDust`, maks 80 partikel).
+- **Screen shake** (`CameraJuice`): trauma 0..1, getaran = trauma kuadrat x `maxShakeOffset`/`maxShakeRoll` dengan noise
+  Perlin, berkurang `traumaDecay` per detik. Pemicu di `GameFeel`: damage 0,45, mati 0,6 (kecuali mati simulasi F2),
+  benang diputus 0,35, digigit 0,12, mendarat keras (kecepatan jatuh di atas `hardLandSpeed` 15) hingga 0,3. Shake
+  hanya ditambahkan ke posisi akhir kamera; posisi follow `SideFollowCamera` disimpan terpisah, jadi dead zone dan
+  look-ahead tidak terganggu.
+- **Zoom ayun:** FOV turun `swingFovDelta` 3 derajat selama berayun lalu kembali dengan SmoothDamp.
+- **Hitstop:** saat kena serangan, `Time.timeScale` dikali `hitstopTimeScale` 0,05 selama `hitstopDuration` 0,065
+  detik waktu nyata. Tidak dimulai saat pause (timeScale 0), tidak pernah menulis 0, menyimpan dan mengembalikan nilai
+  sebelumnya, dan bila selesai ketika Esc/F10 sedang terbuka, pemulihan ditunda sampai pause ditutup.
+- **Squash and stretch:** pegas teredam pada skala tulang `Spool` (memanjang saat lompat dan jatuh cepat, memipih
+  saat mendarat, volume dijaga). Dijalankan setelah Animator dan dikalikan ke skala hasil animasi, jadi klip Land
+  tetap terlihat. Sumbu tegak tulang dicari otomatis; tanpa tulang Spool dipakai root model, collider tidak disentuh.
+- **Bayangan pendaratan:** raycast ke bawah mencari permukaan, lalu elips gelap lembut menghadap kamera diletakkan di
+  tepi atas depan permukaan itu tepat di bawah pemain (kamera hampir sejajar dengan permukaan atas platform, jadi
+  bayangan yang rebah di atasnya tidak akan terlihat). Elips mengecil ke `minSizeScale` dan memudar sampai
+  `maxHeight` 9 unit; saat menapak dibuat lebih tipis (`groundedAlphaScale`). Dirender sebagai satu partikel.
+- **Reduce motion:** centang `reduceMotion` pada komponen `GameFeel` (di objek `GameDirector` saat Play) untuk
+  mematikan screen shake dan hitstop. Efek partikel, zoom ayun, dan squash tetap jalan; masing-masing punya pengali
+  intensitas sendiri (`CameraJuice.shakeIntensity`, `PlayerSquash.intensity`).
+- **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Game Feel FX**. Aman diulang: tekstur ditulis ulang
+  deterministik, material diperbarui di tempat, dan slot `FxLibrary` hanya diisi bila masih kosong (slot `fiber`
+  memakai `M_ThreadFiberFx` dari Setup Thread Polish). Tanpa menu ini game tetap jalan dengan tekstur yang sama
+  dibuat di memori (fallback); aset dibutuhkan untuk build agar shader partikel ikut terbawa.
+- **Menyetel:** semua angka adalah field `[Tooltip]` di Inspector `GameFeel`, `VfxDirector` (objek `GameDirector`),
+  `CameraJuice` (Main Camera), serta `PlayerSquash` dan `BlobShadow` (Player) saat Play. Untuk nilai tetap, tambahkan
+  komponen tersebut ke scene/prefab lebih dulu; GameDirector hanya menambah komponen yang belum ada.
 
 ## HUD Pemain
 
