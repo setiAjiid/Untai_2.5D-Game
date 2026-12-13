@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6101483959954505726}
   - component: {fileID: 8188730757461744966}
+  - component: {fileID: 6589659887246763788}
   m_Layer: 0
   m_Name: Anchor
   m_TagString: Untagged
@@ -48,6 +49,19 @@ MonoBehaviour:
   targetRenderer: {fileID: 4932498451044044172}
   idleMaterial: {fileID: 2100000, guid: 1f742ade23e74df4b86dd6cafb6c4e04, type: 2}
   highlightMaterial: {fileID: 2100000, guid: 61300dc030e2b3a4f92d58ede663a41a, type: 2}
+--- !u!114 &6589659887246763788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5033215933968342059}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e1d2f9bf32d5d24cb08ffccd1e5f418, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Untai.Core.ToonOutline
+  outlineMaterial: {fileID: 2100000, guid: 49f6ec71c2b8fbc418dd53ce9b15ebf4, type: 2}
 --- !u!1001 &4237108706106678594
 PrefabInstance:
   m_ObjectHideFlags: 0

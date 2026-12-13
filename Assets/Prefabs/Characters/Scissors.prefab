@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2423311470580514448}
   - component: {fileID: 9064773147117023008}
+  - component: {fileID: 5318385305273058892}
   m_Layer: 0
   m_Name: Scissors
   m_TagString: Untagged
@@ -49,6 +50,19 @@ MonoBehaviour:
   bladeB: {fileID: 1750516198184010205}
   bladeRendererA: {fileID: 2853401339374384229}
   bladeRendererB: {fileID: 1554015347057339204}
+--- !u!114 &5318385305273058892
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1919659149939833334}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e1d2f9bf32d5d24cb08ffccd1e5f418, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Untai.Core.ToonOutline
+  outlineMaterial: {fileID: 2100000, guid: 49f6ec71c2b8fbc418dd53ce9b15ebf4, type: 2}
 --- !u!1001 &3199010895363338687
 PrefabInstance:
   m_ObjectHideFlags: 0

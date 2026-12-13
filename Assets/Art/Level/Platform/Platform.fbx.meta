@@ -3,7 +3,47 @@ guid: c75cf106a649fd44d8932fd60862cf20
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Platform_Cardboard
+    second: {fileID: 2100000, guid: ad86b69768f58b44894f9a12806d2842, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Platform_Fabric
+    second: {fileID: 2100000, guid: f6aafe2425b3f3f48ad528f1d5cd2716, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Platform_Ink
+    second: {fileID: 2100000, guid: 7ac3fc4e848800145b3a897a02d14936, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Platform_PinHead
+    second: {fileID: 2100000, guid: 6a8bb50d0064662419c373604821a230, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Platform_Steel
+    second: {fileID: 2100000, guid: 993846e7c18cc924389628b5741ce729, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Platform_TagPaper
+    second: {fileID: 2100000, guid: d1c993933c9328c48bdf17e6fb3ef849, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Platform_Tape
+    second: {fileID: 2100000, guid: 25b5b1a40cb306b4ea6d8a0b845bdb31, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Platform_Thread
+    second: {fileID: 2100000, guid: 709bca5d3aaa7cf41b538da0b109e9b8, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

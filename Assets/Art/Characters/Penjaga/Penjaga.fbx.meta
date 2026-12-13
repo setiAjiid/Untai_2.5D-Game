@@ -3,7 +3,62 @@ guid: 0475a67f4c2a8674c93a861d149cc92d
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_Body
+    second: {fileID: 2100000, guid: a1ebe89b551fcaa41bff5244f026ecbd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_Brass
+    second: {fileID: 2100000, guid: ab2ca9a159ceac64b8f655837d723483, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_Eye
+    second: {fileID: 2100000, guid: 28ec06ce4f5c6be4d86ca559ea6ccc05, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_EyeShine
+    second: {fileID: 2100000, guid: c5a5462472b1a6545a432830fd98db8a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_PinCream
+    second: {fileID: 2100000, guid: bdb61b368aa0b7547a17c9ddaeb3e95e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_PinOrange
+    second: {fileID: 2100000, guid: b29513f4cd416ef4b84b01309a84f7c3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_Steel
+    second: {fileID: 2100000, guid: e67fc862a7e94a74e8ea689c889e9404, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_Stitch
+    second: {fileID: 2100000, guid: bb7e59d288514314482a78f644df1932, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_Thread
+    second: {fileID: 2100000, guid: 39929b8cf3a29074fb4a0be8098a5829, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_WoodDark
+    second: {fileID: 2100000, guid: 433351a6814ce7f4daaf702cf84e5308, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Penjaga_WoodLight
+    second: {fileID: 2100000, guid: c32ada01f4ee0bf44bc3957dbab47b79, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

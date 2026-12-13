@@ -3,7 +3,47 @@ guid: ea994e0869c52ae4695e1bc2e41418b2
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gel_Blush
+    second: {fileID: 2100000, guid: 03a20126ae8dc5249b9ddf97be098323, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gel_Eye
+    second: {fileID: 2100000, guid: 4b1d2f42e5418c04cae986d3cece622f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gel_EyeShine
+    second: {fileID: 2100000, guid: f7fffe01c4c9c7143b237dd263d1faad, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gel_Mouth
+    second: {fileID: 2100000, guid: a6e67105a9ef2c9449b2ba5ab0b17051, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gel_Shoe
+    second: {fileID: 2100000, guid: 1b52c58b30c615c479ff75bf57087649, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gel_Thread
+    second: {fileID: 2100000, guid: 1e64c21a20fb39e4a8db481d2fb4530c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gel_WoodDark
+    second: {fileID: 2100000, guid: 042a1c4cb789d7e4e953aa24ceb583bc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Gel_WoodLight
+    second: {fileID: 2100000, guid: e68be4d3ad479a94c91b9683fc83601c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
