@@ -7,9 +7,16 @@ using Untai.Player;
 namespace Untai.Fx
 {
     /// <summary>
-    /// Pengatur game feel global: toggle reduceMotion dan pemicu screen shake (trauma) dari event gameplay
-    /// (damage, mendarat keras, benang putus/digigit, mati). Efek partikel ada di VfxDirector, getaran kamera di
-    /// CameraJuice. Murni presentasi: tidak mengubah gerak, damage, AI, PCG, maupun DDA.
+    /// Pengatur game feel global: toggle reduceMotion, pemicu screen shake (trauma) dari event gameplay
+    /// (damage, mendarat keras, benang putus/digigit, mati), dan hitstop singkat saat pemain kena serangan.
+    /// Efek partikel ada di VfxDirector, getaran kamera di CameraJuice. Murni presentasi: tidak mengubah gerak,
+    /// damage, AI, PCG, maupun DDA (hitstop hanya memperlambat waktu sesaat, semua sistem melambat bersama).
+    ///
+    /// Hitstop dan pause (PauseMenu, SeedComparison) sama-sama memakai Time.timeScale. Aturannya:
+    /// - Hitstop tidak dimulai bila timeScale sudah 0 (sedang pause) dan tidak pernah menulis 0.
+    /// - timeScale sebelum hitstop disimpan, lalu dikembalikan saat hitstop selesai (diukur dengan waktu nyata).
+    /// - Bila hitstop selesai ketika game sedang pause, pemulihan ditunda sampai pause ditutup; pause menyimpan dan
+    ///   mengembalikan nilai lambat hitstop, lalu GameFeel mengembalikannya ke nilai semula pada frame berikutnya.
     /// Dipasang otomatis oleh GameDirector (Bind ke pemain dan kamera).
     /// </summary>
     [DefaultExecutionOrder(-50)]
@@ -34,6 +41,12 @@ namespace Untai.Fx
         [Tooltip("Trauma mendarat pada kecepatan jatuh maksimum.")]
         [Range(0f, 1f)] public float hardLandTrauma = 0.3f;
 
+        [Header("Hitstop (kena serangan)")]
+        [Tooltip("Lama hitstop dalam waktu nyata (detik). 0,05 sampai 0,08 terasa berbobot tanpa mengganggu.")]
+        [Range(0f, 0.2f)] public float hitstopDuration = 0.065f;
+        [Tooltip("Skala waktu selama hitstop (relatif terhadap timeScale sebelumnya). Tidak pernah 0 agar tidak bentrok dengan pause.")]
+        [Range(0.01f, 1f)] public float hitstopTimeScale = 0.05f;
+
         public static GameFeel Instance { get; private set; }
 
         /// <summary>True bila shake dan hitstop dimatikan.</summary>
@@ -41,14 +54,49 @@ namespace Untai.Fx
 
         public CameraJuice CameraJuice { get; private set; }
 
+        /// <summary>True selama hitstop berjalan (termasuk menunggu pause selesai untuk memulihkan waktu).</summary>
+        public bool HitstopActive => _hitstopActive;
+
         PlayerMotor _motor;
         bool _subscribed;
+        bool _hitstopActive;
+        float _hitstopEnd;
+        float _restoreTimeScale = 1f;
 
         void Awake() => Instance = this;
 
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+        }
+
+        /// <summary>
+        /// Perlambat waktu sesaat. Diabaikan saat reduceMotion, saat pause (timeScale 0), atau bila durasi 0.
+        /// Hitstop beruntun memperpanjang yang sedang berjalan tanpa menimpa nilai timeScale asli.
+        /// </summary>
+        public void Hitstop(float duration)
+        {
+            if (reduceMotion || duration <= 0f || Time.timeScale <= 0f || PauseMenu.IsPaused) return;
+            if (!_hitstopActive)
+            {
+                _restoreTimeScale = Time.timeScale;
+                _hitstopActive = true;
+            }
+            _hitstopEnd = Mathf.Max(_hitstopEnd, Time.unscaledTime + duration);
+            Time.timeScale = Mathf.Max(0.01f, _restoreTimeScale * hitstopTimeScale);
+        }
+
+        void Update()
+        {
+            if (_hitstopActive && (Time.unscaledTime >= _hitstopEnd || reduceMotion)) EndHitstop();
+        }
+
+        void EndHitstop()
+        {
+            // Sedang pause: biarkan timeScale 0; dipulihkan setelah pause ditutup (Update berikutnya).
+            if (Time.timeScale <= 0f) return;
+            Time.timeScale = _restoreTimeScale;
+            _hitstopActive = false;
         }
 
         /// <summary>Hubungkan ke pemain dan kamera utama (dipanggil GameDirector). Aman dipanggil ulang.</summary>
@@ -74,10 +122,18 @@ namespace Untai.Fx
         public void ResetFeel()
         {
             if (CameraJuice != null) CameraJuice.ResetJuice();
+            if (_hitstopActive) _hitstopEnd = 0f; // dipulihkan di Update berikutnya (aman terhadap pause)
         }
 
         void OnEnable() => Subscribe();
-        void OnDisable() => Unsubscribe();
+
+        void OnDisable()
+        {
+            Unsubscribe();
+            // Ganti scene atau kembali ke Title di tengah hitstop: jangan tinggalkan waktu dalam keadaan lambat.
+            if (_hitstopActive && Time.timeScale > 0f) Time.timeScale = _restoreTimeScale;
+            _hitstopActive = false;
+        }
 
         void Subscribe()
         {
@@ -101,7 +157,11 @@ namespace Untai.Fx
             if (_motor != null) _motor.Landed -= OnLanded;
         }
 
-        void OnDamaged(int amount) => Shake(damageTrauma);
+        void OnDamaged(int amount)
+        {
+            Shake(damageTrauma);
+            Hitstop(hitstopDuration);
+        }
 
         void OnDied(DeathCause cause)
         {
