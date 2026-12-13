@@ -98,6 +98,10 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   serat kayu) lewat menu **Untai > Setup Material Polish**
 - [x] **Shading toon dan outline**: Shader Graph `SG_UntaiToon` (pita cahaya lembut, bayangan URP, rim hangat) dan
   outline cokelat tua di karakter serta objek interaktif lewat menu **Untai > Setup Toon Shading**
+- [x] **Polish benang**: tekstur pilinan berbulu dengan normal map serat dan outline cokelat tua, status lewat warna
+  (menipis pucat lalu merah berdenyut, tegang bergetar, garis kait lebih terang dan tebal), kilat dan sentakan saat
+  digigit Ngengat, potongan benang yang jatuh saat diputus Gunting, dan partikel serat wol lewat menu
+  **Untai > Setup Thread Polish** (lihat [Tampilan benang](#tampilan-benang))
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -585,9 +589,12 @@ Assets/Scripts/Editor/VisualPolishSetup.cs   menu Untai > Setup Visual Polish da
 Assets/Art/Environment/T_SkyGradient.png     gradien latar per elevasi, dipakai skybox Panoramic
 Assets/Art/Environment/M_SkyGradient.mat
 Assets/Settings/VP_Untai.asset               profil post-processing Global Volume di Untai_Main
-Assets/Art/Thread/T_Yarn.png                 tekstur wol berpilin (abu-abu, diwarnai warna vertex)
-Assets/Art/Thread/M_ThreadYarn.mat           URP Particles/Unlit, dipasang ke ThreadRenderer.lineMaterial
+Assets/Art/Thread/T_Yarn.png                 tekstur wol berpilin lama (abu-abu, tanpa alpha)
+Assets/Art/Thread/M_ThreadYarn.mat           dipasang ke ThreadRenderer.lineMaterial
 ```
+
+Setup Visual Polish membangun `M_ThreadYarn` dari `T_Yarn` lalu langsung menjalankan **Untai > Setup Thread Polish**,
+sehingga hasil akhirnya tetap material benang yang baru (lihat [Tampilan benang](#tampilan-benang)).
 
 - **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Visual Polish**. Aman diulang: tekstur,
   material, dan profil diperbarui, bukan diduplikasi. Scene `Untai_Main` dibuka dan disimpan otomatis.
@@ -595,7 +602,7 @@ Assets/Art/Thread/M_ThreadYarn.mat           URP Particles/Unlit, dipasang ke Th
   matahari hangat dengan bayangan lembut, ambient Trilight, dan benang wol. Di akhir, menu ini menjalankan
   seluruh langkah **Untai > Setup Post Processing** (lihat bagian [Post-processing](#post-processing)).
 - **Benang:** `ThreadRenderer` memakai `LineTextureMode.Tile`; panjang satu pilinan diatur `twistLength`
-  (default 0,25 unit). Warna wol dan peringatan merah saat benang menipis tetap dari warna vertex.
+  (default 0,25 unit). Warna wol dan status benang dari warna vertex (detail di [Tampilan benang](#tampilan-benang)).
 - **Menyetel:** ubah angka di Inspector (`VP_Untai`, Directional Light, `PC_Renderer` > SSAO) untuk mencoba,
   lalu salin nilai yang cocok ke konstanta di `VisualPolishSetup.cs` agar tidak tertimpa saat menu diulang.
 
@@ -843,10 +850,60 @@ Assets/Scripts/Editor/ToonShadingSetup.cs     menu Untai > Setup Toon Shading da
 
 ### Tampilan benang
 
-Benang wol (tebal 0,12) bergradasi dari titik tambat ke pemain dan dihaluskan dengan Catmull-Rom. Titik jejak
-yang dicatat saat pemain di tanah digambar sedikit di atas permukaan. Segmen kendur ke pemain menggantung sesuai
-sisa benang, garis kait ke jangkar atau peti hampir lurus, ada simpul kecil di checkpoint, dan partikel serat
-muncul saat mengait atau melepas.
+Benang wol (inti 0,12) bergradasi dari titik tambat ke pemain dan dihaluskan dengan Catmull-Rom, lalu disampel
+ulang dengan jarak merata (`resampleSpacing` 0,1) supaya kunci gradien, kurva lebar, dan getaran per titik jatuh
+tepat di tempatnya. Titik jejak yang dicatat saat pemain di tanah digambar sedikit di atas permukaan. Segmen kendur
+ke pemain menggantung sesuai sisa benang, garis kait ke jangkar atau peti hampir lurus, dan ada simpul kecil di
+checkpoint.
+
+```
+Assets/Scripts/Thread/ThreadRenderer.cs        render, status, efek gigitan dan potongan (field [Tooltip] di Inspector)
+Assets/Scripts/Editor/ThreadPolishSetup.cs     menu Untai > Setup Thread Polish
+Assets/Art/Thread/T_YarnTwist.png              pilinan RGBA: inti 75% (dua helai, tepi gelap) + bulu di kanal alpha
+Assets/Art/Thread/T_YarnTwist_N.png            normal map serat dari tinggi helai
+Assets/Art/Thread/T_WoolFiberFx.png            sprite serat wol keriting untuk partikel
+Assets/Art/Thread/M_ThreadYarn.mat             URP Particles/Simple Lit, alpha clip 0,5, normal map
+Assets/Art/Thread/M_ThreadYarnOutline.mat      URP Particles/Unlit opaque polos (garis outline)
+Assets/Art/Thread/M_ThreadFiberFx.mat          URP Particles/Unlit transparan (partikel serat)
+```
+
+- **Material:** garis utama memakai tekstur pilinan dengan bulu berupa alpha clip, jadi tetap opaque dan menulis
+  depth (Depth of Field tidak mengaburkannya). Lebarnya `width x fuzzWidthScale` (1,33) agar inti tetap 0,12 dan
+  bulu mencuat di tepi. Normal map serat aktif karena shader Simple Lit dan `generateLightingData` di LineRenderer.
+  Bila lighting scene terasa menggelapkan benang, set `UseLitYarn = false` di `ThreadPolishSetup.cs` (kembali ke
+  Unlit tanpa normal map; bayangan helai tetap terlukis di tekstur).
+- **Terbaca di latar terang dan gelap:** tepi helai di tekstur lebih gelap, dan garis kedua `ThreadOutline` di
+  belakang benang (tebal `outlineWidth` 0,022 per sisi, warna `outlineColor` cokelat tua 0,24/0,14/0,08) meniru
+  outline inverted hull karakter (`M_ToonOutline`). LineRenderer tidak punya mesh tertutup, jadi outline dibuat
+  sebagai garis sendiri, bukan lewat `ToonOutline`.
+- **Status lewat warna dan bentuk** (di atas gradasi `woolColorTether` -> `woolColor`):
+  - **Normal:** wol oranye hangat.
+  - **Menipis** (sisa di bawah `lowThreshold` 20%): separuh pertama memucat ke `paleColor`, separuh kedua memerah ke
+    `tautColor`; benang menipis sampai `lowMinWidth` dan berdenyut lebar (`pulseWidth`) serta warna (`pulseColor`)
+    dengan frekuensi naik dari `pulseMinHz` 1,2 ke `pulseMaxHz` 3,2 Hz.
+  - **Tegang** (`IsTaut`): titik-titik sepanjang `tautShakeLength` 1,6 unit dekat pemain bergetar sinus kecil
+    (`tautShakeAmplitude` 0,03, `tautShakeHz` 13); ujung di pemain tetap menempel.
+  - **Terkait** (ayun di jangkar atau tarik peti): garis kait dicampur `hookColor` dan `hookWidthScale` 1,3 kali lebih
+    tebal, sehingga jelas terpasang.
+- **Gigitan Ngengat:** `MothBrain.Bite()` memicu `AIEvents.ThreadBittenAt(posisi, panjang)` (versi berposisi dari
+  `ThreadBitten`; `ThreadRenderer` tidak mengenal `MothBrain`). Di titik benang terdekat: semburan `biteFiberCount`
+  serat, kilat putih selama `biteFlashDuration` 0,15 detik (sejauh `biteFlashRadius` di sepanjang benang), lalu benang
+  tersentak ke arah ngengat dan memantul teredam selama `biteJerkDuration` 0,3 detik.
+- **Potongan Gunting:** `ScissorsBrain.Cut()` memicu `AIEvents.ThreadCutAt(posisi bilah)` setelah `ThreadCut`. Karena
+  ayunan sudah dilepas sebelum event, geometri garis kait diambil dari frame sebelumnya. Garis dipotong di titik
+  terdekat bilah menjadi dua potongan dari pool (`cutPiecePoolSize` 4 LineRenderer, verlet sederhana): sisi jangkar
+  tetap tertambat lalu ujungnya memantul balik dan menjuntai, sisi pemain terlempar melengkung lalu jatuh. Keduanya
+  jatuh selama `cutFallTime` 0,4 detik lalu memudar dan menipis selama `cutFadeTime` 0,2 detik, plus serpihan
+  `cutFiberCount` serat di titik potong.
+- **Partikel serat:** satu ParticleSystem (`maxFxParticles` 48) dengan sprite `T_WoolFiberFx`, dipancarkan manual
+  lewat `Emit` saat mengait, melepas, digigit, dan dipotong; serat melambat, berputar, lalu memudar.
+- **Tanpa alokasi per frame:** buffer titik, gradien (8 kunci tetap), kurva lebar, dan pool potongan dibuat sekali di
+  `Awake`.
+- **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Thread Polish**. Aman diulang: tekstur ditulis ulang
+  deterministik, material diperbarui di tempat, dan field `lineMaterial`, `outlineMaterial`, `fiberMaterial` di
+  `Player.prefab` hanya diisi bila masih kosong (nilai lain di prefab tidak disentuh).
+- **Menyetel:** semua angka di atas adalah field `ThreadRenderer` di Inspector `Player.prefab`; bentuk tekstur di
+  konstanta `ThreadPolishSetup.cs` (porsi inti, peluang dan kemiringan bulu, kekuatan normal map).
 
 ## Game AI
 
