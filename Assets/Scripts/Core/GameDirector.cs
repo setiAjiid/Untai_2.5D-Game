@@ -98,6 +98,8 @@ namespace Untai.Core
             CameraRig.SideFollowCamera.Attach(Player.transform);
             // Game feel (murni presentasi): shake kamera, zoom ayun, dan reduceMotion lewat GameFeel;
             // efek partikel bertema kain/wol dari pool yang dibuat sekali lewat VfxDirector.
+            // Squash and stretch Gelendong (tulang Spool) setelah Animator.
+            if (Player.GetComponent<PlayerSquash>() == null) Player.gameObject.AddComponent<PlayerSquash>();
             Feel = GetOrAdd<Fx.GameFeel>();
             Feel.Bind(Player, Camera.main);
             Vfx = GetOrAdd<Fx.VfxDirector>();
