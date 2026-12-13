@@ -43,6 +43,7 @@ namespace Untai.Core
         {
             var go = Object.Instantiate(prefab, position, prefab.transform.rotation, parent);
             go.name = prefab.name;
+            WorldText.ApplyAll(go); // label TextMesh di prefab ikut tajam di bawah Depth of Field
             return go;
         }
 
@@ -72,6 +73,7 @@ namespace Untai.Core
             tm.alignment = TextAlignment.Center;
             tm.color = color;
             go.GetComponent<MeshRenderer>().sharedMaterial = s_Font.material;
+            WorldText.Apply(tm); // ganti ke shader yang menulis depth agar tidak dikaburkan Depth of Field
             return tm;
         }
     }
