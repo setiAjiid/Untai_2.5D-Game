@@ -96,6 +96,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   Vignette cokelat, DoF latar jauh), SSAO, SMAA, dan Volume di `Untai_Main` serta `TitleScreen`
 - [x] **Material bahan**: kain, wol, kayu, logam, kertas, dan kilap dengan normal map prosedural (tenun, serat wol,
   serat kayu) lewat menu **Untai > Setup Material Polish**
+- [x] **Shading toon dan outline**: Shader Graph `SG_UntaiToon` (pita cahaya lembut, bayangan URP, rim hangat) dan
+  outline cokelat tua di karakter serta objek interaktif lewat menu **Untai > Setup Toon Shading**
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -765,6 +767,47 @@ disentuh.
   pastikan warnanya berubah tanpa kembali mengkilap. Console harus bebas peringatan "belum ada di tabel".
 - **Menyetel:** ubah angka di `Profiles` (smoothness, metallic, Normal Scale, tiling per meter) atau pindahkan nama
   material di `Table`, lalu jalankan menu lagi. Perubahan langsung di Inspector akan tertimpa saat menu diulang.
+
+### Shading Toon dan Outline
+
+```
+Assets/Art/Shaders/SG_UntaiToon.shadergraph   Shader Graph URP Unlit + Custom Function (shader "Untai/SG_UntaiToon")
+Assets/Art/Shaders/UntaiToonLighting.hlsl     pencahayaan toon: pita, bayangan URP, SSAO, specular, pantulan, rim
+Assets/Art/Shaders/UntaiToonOutline.shader    outline inverted hull "Untai/Toon Outline"
+Assets/Art/Shaders/M_ToonOutline.mat          dibuat menu
+Assets/Scripts/Core/ToonOutline.cs            membuat renderer outline saat objek dibuat
+Assets/Scripts/Editor/ToonShadingSetup.cs     menu Untai > Setup Toon Shading dan Untai > Revert Toon Shading
+```
+
+- **Shader toon:** 2 atau 3 pita cahaya dari main light dengan tepi lembut (`_ToonBands`, `_ToonSoftness`),
+  menerima bayangan URP (keyword `_MAIN_LIGHT_SHADOWS`, `_MAIN_LIGHT_SHADOWS_CASCADE`, `_SHADOWS_SOFT`) dan SSAO,
+  memberi bayangan lewat pass ShadowCaster, ambient dari probe dikali `_ShadowTint`, sorot berpita yang mengikuti
+  Smoothness (kain hampir tanpa sorot, logam tegas), pantulan lingkungan untuk logam dan bahan kilap, rim hangat
+  tipis (`_RimColor`, `_RimStrength`, `_RimWidth`), dan Emission HDR untuk Bloom. Input memakai nama URP Lit
+  (`_BaseColor`, `_BaseMap`, `_BumpMap`, `_BumpScale`, `_Smoothness`, `_Metallic`, `_EmissionColor`), jadi material
+  Fase A cukup diganti shader-nya, dan Setup Material Polish tetap bisa dijalankan ulang sesudahnya.
+- **Outline: inverted hull lewat renderer kedua.** Komponen `ToonOutline` di root prefab membuat child `Outline` di
+  setiap renderer model: mesh yang sama (untuk skinned mesh juga tulang yang sama) dengan `M_ToonOutline` di semua
+  submesh. Shader menggeser sisi belakang mesh sepanjang normal di ruang layar, sehingga tebal garis konstan dalam
+  piksel (2,2 px pada 1080p, ikut skala tinggi layar) dan berwarna cokelat tua. Alasan memilih cara ini:
+  - Renderer Feature harus memilih objek lewat layer, padahal layer dipakai gameplay (raycast, collider).
+  - Slot material tambahan hanya menggambar ulang submesh terakhir, padahal model Untai punya banyak submesh.
+  - Renderer kedua tidak menyentuh material asli, jadi penukaran material saat runtime (warna state musuh, sorotan
+    jangkar, checkpoint aktif, peti) tetap bekerja.
+
+  Status `enabled` renderer asli disalin tiap frame, jadi kedipan pemain ikut menyembunyikan garisnya. Shader outline
+  juga menulis depth (pass DepthOnly dan DepthNormals) supaya Depth of Field tidak mengaburkan garis. Outline
+  dipasang di `Player`, `Enemy`, `Scissors`, `Moth`, `Anchor`, `ThreadPickup`, `Checkpoint`, `PullCrate`, `Goal`, dan
+  `Trap`, tidak di platform dan latar.
+- **Pemasangan:** jalankan **Setup Material Polish** dulu, lalu **Untai > Setup Toon Shading**. Aman diulang.
+  Material latar (`M_Backdrop_*`) tetap URP Lit karena kabur oleh DoF. **Untai > Revert Toon Shading** mengembalikan
+  material ke URP Lit dan melepas outline, untuk membandingkan sebelum dan sesudah.
+- **Verifikasi:** jalankan menu, buka `Untai_Main`, tekan Play. Bayangan pada karakter dan platform tampak bertingkat
+  (bukan gradasi halus), tepi karakter dan objek interaktif bergaris cokelat tua yang tebalnya sama di mana pun di
+  layar, platform tanpa garis. Dekati musuh: warna state berganti tanpa garis hilang, dan saat pemain terkena damage
+  garisnya ikut berkedip.
+- **Menyetel:** konstanta di `ToonShadingSetup.cs` (pita, softness, warna bayangan, rim per bahan, warna dan tebal
+  outline), lalu jalankan menu lagi.
 
 ## Mekanik Benang
 

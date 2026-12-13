@@ -232,13 +232,30 @@ namespace Untai.EditorTools
                       (unknown > 0 ? ", " + unknown + " belum terklasifikasi (lihat peringatan)." : "."));
         }
 
+        /// <summary>Bahan material bernama name menurut tabel (false bila belum terklasifikasi).</summary>
+        internal static bool TryGetBahan(string name, out Bahan bahan) => Table.TryGetValue(name, out bahan);
+
+        /// <summary>Semua material .mat yang ada di tabel dan bukan Lewati (dipakai juga oleh ToonShadingSetup).</summary>
+        internal static List<Material> ClassifiedMaterials()
+        {
+            var list = new List<Material>();
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", MaterialFolders))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!path.EndsWith(".mat", StringComparison.OrdinalIgnoreCase)) continue;
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat != null && Table.TryGetValue(mat.name, out var bahan) && bahan != Bahan.Lewati) list.Add(mat);
+            }
+            return list;
+        }
+
         // ------------------------------------------------------------------ material
 
         static bool Apply(Material mat, Profile p, float tilingScale)
         {
             if (!mat.HasProperty("_Smoothness") || !mat.HasProperty("_BumpMap"))
             {
-                Debug.LogWarning("[Untai] " + mat.name + " bukan URP Lit (" + mat.shader.name + "); dilewati.", mat);
+                Debug.LogWarning("[Untai] " + mat.name + " bukan URP Lit atau SG_UntaiToon (" + mat.shader.name + "); dilewati.", mat);
                 return false;
             }
 
