@@ -486,7 +486,7 @@ namespace Untai.AI
             _lastBite = Time.time;
             _scaredUntil = Time.time + 1.5f; // kenyang, menjauh sebentar
             Bites++;
-            AIEvents.RaiseThreadBitten(amount);
+            AIEvents.RaiseThreadBitten(amount, transform.position);
             SetAction(MothAction.Flee, "menggigit benang -" + amount.ToString("0.0"));
             var director = GameDirector.Instance;
             if (director != null) director.Flash("Ngengat menggigit benang! -" + amount.ToString("0.0"));

@@ -416,7 +416,7 @@ namespace Untai.AI
         {
             _swing.Release(false);
             TotalCuts++;
-            AIEvents.RaiseThreadCut();
+            AIEvents.RaiseThreadCut(transform.position);
             var director = GameDirector.Instance;
             if (director != null) director.Flash("Gunting G" + Id + " memutus benang!");
             Recover("memotong benang!");
