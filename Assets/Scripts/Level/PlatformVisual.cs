@@ -200,8 +200,14 @@ namespace Untai.Level
             if (verts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(verts);
             mesh.SetNormals(norms);
+            // UV dihitung dari posisi akhir (sesudah 9-slice) supaya tenunan kain tidak ikut meregang pada platform
+            // panjang; tangent dibutuhkan normal map material.
+            var uvs = new List<Vector2>(verts.Count);
+            BoxUV.PerVertex(verts, norms, uvs);
+            mesh.SetUVs(0, uvs);
             mesh.subMeshCount = tris.Length;
             for (int i = 0; i < tris.Length; i++) mesh.SetTriangles(tris[i], i, false);
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return mesh;
         }

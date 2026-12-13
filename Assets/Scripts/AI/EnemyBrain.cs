@@ -206,7 +206,7 @@ namespace Untai.AI
             _stateEnter = Time.time;
             _lunging = false;
             _hitThisAttack = false;
-            if (bodyRenderer != null) bodyRenderer.sharedMaterial = Prims.MatOr(StateMaterial(s), StateColor(s));
+            if (bodyRenderer != null) bodyRenderer.sharedMaterial = StateMaterial(s) != null ? StateMaterial(s) : Prims.MatLike(patrolMaterial, StateColor(s));
             _flashOn = false;
             if (stateLabel != null)
             {
@@ -536,7 +536,7 @@ namespace Untai.AI
             bool on = !_lunging && Mathf.Repeat(StateTime * 10f, 1f) < 0.5f;
             if (on == _flashOn) return;
             _flashOn = on;
-            bodyRenderer.sharedMaterial = on ? Prims.Mat(Color.white) : Prims.MatOr(attackMaterial, AttackColor);
+            bodyRenderer.sharedMaterial = on ? Prims.MatLike(attackMaterial, Color.white) : Prims.MatOr(attackMaterial, AttackColor);
         }
 
         // Gizmos: jarak lihat depan/belakang, Line of Sight, jarak dengar, jarak serang, batas platform, dan memory.

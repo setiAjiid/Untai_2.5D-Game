@@ -79,6 +79,7 @@ namespace Untai.AI
 
         Transform _bladeA, _bladeB;
         Renderer _rendA, _rendB;
+        Material _bladeTemplate; // bahan baja model; warna state hanya mengganti warna dasarnya
         TextMesh _label;
 
         PlayerHealth _cachedTarget;
@@ -127,6 +128,7 @@ namespace Untai.AI
                 s._bladeB = visual.bladeB;
                 s._rendA = visual.bladeRendererA;
                 s._rendB = visual.bladeRendererB;
+                s._bladeTemplate = s._rendA != null ? s._rendA.sharedMaterial : null;
             }
             else
             {
@@ -214,7 +216,7 @@ namespace Untai.AI
 
         void SetColor(Color c)
         {
-            var m = Prims.Mat(c);
+            var m = Prims.MatLike(_bladeTemplate, c);
             if (_rendA != null) _rendA.sharedMaterial = m;
             if (_rendB != null) _rendB.sharedMaterial = m;
         }

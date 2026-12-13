@@ -50,6 +50,25 @@ namespace Untai.Core
         /// <summary>Material dari Inspector bila ada, jika tidak material runtime berwarna fallback.</summary>
         public static Material MatOr(Material assigned, Color fallback) => assigned != null ? assigned : Mat(fallback);
 
+        static readonly Dictionary<(Material, Color), Material> s_Variants = new Dictionary<(Material, Color), Material>();
+
+        /// <summary>
+        /// Salinan template dengan warna dasar lain, di-cache per (template, warna). Bahan template (smoothness,
+        /// metallic, normal map, tiling) ikut terbawa, jadi warna state runtime tetap terbaca sebagai kain, kayu,
+        /// atau logam. Tanpa template sama dengan Mat(color).
+        /// </summary>
+        public static Material MatLike(Material template, Color color)
+        {
+            if (template == null) return Mat(color);
+            var key = (template, color);
+            if (s_Variants.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(template) { name = template.name + "_" + ColorUtility.ToHtmlStringRGB(color) };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", color);
+            s_Variants[key] = m;
+            return m;
+        }
+
         /// <summary>Kotak dengan pusat dan ukuran dunia.</summary>
         public static GameObject Box(string name, Vector3 center, Vector3 size, Color color, Transform parent,
             bool keepCollider = true)

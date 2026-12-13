@@ -94,6 +94,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   berisi perkakas jahit raksasa di tengah, jarum dan pita yang sesekali lewat di depan kamera), deterministik dari seed
 - [x] **Post-processing** hangat dan lembut: profil `VP_Untai` (Neutral, color grading hangat, Bloom khusus sorotan,
   Vignette cokelat, DoF latar jauh), SSAO, SMAA, dan Volume di `Untai_Main` serta `TitleScreen`
+- [x] **Material bahan**: kain, wol, kayu, logam, kertas, dan kilap dengan normal map prosedural (tenun, serat wol,
+  serat kayu) lewat menu **Untai > Setup Material Polish**
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -711,6 +713,58 @@ Suasana hangat dan lembut "meja jahit di sore hari". Semua langkah ada di menu *
   tajam; ada bayangan kontak di celah platform.
 - **Menyetel:** coba angka di Inspector (`VP_Untai`, `PC_Renderer` > SSAO), lalu salin nilai yang cocok ke konstanta
   di `VisualPolishSetup.cs` agar tidak tertimpa saat menu diulang.
+
+## Material
+
+Setiap material digolongkan ke satu bahan "alat jahit" agar kain terlihat lembut, kayu agak halus, dan logam
+mengkilap. Warna dasar, emisi, dan shader (URP Lit) tidak diubah; hanya bahannya.
+
+```
+Assets/Scripts/Editor/MaterialPolishSetup.cs    menu Untai > Setup Material Polish, tabel bahan, generator normal map
+Assets/Scripts/Editor/BoxUVPostprocessor.cs     UV kotak (meter) + tangent saat impor FBX statis
+Assets/Scripts/Core/BoxUV.cs                    proyeksi UV bersama (juga dipakai PlatformVisual untuk mesh 9-slice)
+Assets/Art/Textures/T_FabricWeave_N.png         anyaman polos 8 x 8 benang (dibuat menu, seamless 256 x 256)
+Assets/Art/Textures/T_WoolFiber_N.png           serat wol halus
+Assets/Art/Textures/T_Wood_N.png                serat kayu tipis
+```
+
+| Bahan | Smoothness | Metallic | Normal map | Normal Scale | Tiling per meter | Contoh |
+|---|---|---|---|---|---|---|
+| Kain / flanel | 0,12 | 0 | `T_FabricWeave_N` | 0,5 | 2 | platform kain (`M_Platform*`), badan Penjaga (`M_Enemy*`), Ngengat, bantalan Jebakan, panel Peti, bendera Goal, sepatu Gelendong |
+| Wol / benang | 0,1 | 0 | `T_WoolFiber_N` | 0,45 | 3 | lilitan Gelendong, Pickup, lilitan Checkpoint (`M_Checkpoint*`), jahitan, antena dan kaki Ngengat |
+| Kayu | 0,32 | 0 | `T_Wood_N` | 0,3 | 1,5 | kepala dan badan Gelendong, kancing Jangkar (`M_Anchor*`), gagang Gunting, rangka Peti, tiang Checkpoint |
+| Logam | 0,65 | 0,9 | - | - | - | jarum, bilah Gunting, kuningan, bidal Penjaga, medali Goal |
+| Kertas / cat matte | 0,05 | 0 | - | - | - | karton dan label platform, label Peti, tinta, pipi dan mulut Gelendong |
+| Kilap (enamel, manik) | 0,72 | 0 | - | - | - | mata, kilau mata, kepala peniti |
+
+Pemetaan lengkap nama material ke bahan ada di tabel `Table` di `MaterialPolishSetup.cs`. Material latar
+(`M_Backdrop_*`, diatur `BackdropSetup`), langit, `M_ThreadYarn` (Particles/Unlit), dan `M_Thread` (Sprites) tidak
+disentuh.
+
+- **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Material Polish**. Aman diulang. Menu ini:
+  - membuat ketiga normal map dari kode (import type Normal map, wrap Repeat, mipmap; file hanya ditulis bila berubah);
+  - mengekstrak material embedded `Gelendong.fbx`, `Penjaga.fbx`, dan `Platform.fbx` ke folder `Materials` di samping
+    FBX (`Gelendong-M_Gel_*.mat`, `Penjaga-M_Penjaga_*.mat`, `Platform-Platform_*.mat`) lewat remap importer. Menu
+    setup model tidak membuang remap, jadi aman dijalankan ulang;
+  - mengimpor ulang FBX yang belum punya UV, lalu menjalankan **Setup Platform Model** bila slot material
+    `PlatformVisual` masih menunjuk material embedded lama;
+  - menyetel semua material sesuai tabel. Material yang belum ada di tabel dilaporkan sebagai peringatan di Console.
+- **UV:** model Blender statis (Gunting, Ngengat, Jangkar, Checkpoint, Pickup, Peti, Jebakan, Goal, Platform)
+  diekspor tanpa UV, padahal normal map butuh UV dan tangent. `BoxUVPostprocessor` memproyeksikan tiap segitiga ke
+  bidang sumbu terdekat dalam satuan meter saat impor, jadi kerapatan pola sama di semua model. Gelendong dan Penjaga
+  (ber-rig) memakai UV Blender sendiri; menu mengukur meter per satuan UV keduanya dan menskalakan tiling materialnya
+  (termasuk `M_Enemy*`). Mesh platform disusun ulang saat runtime, jadi `PlatformVisual` menghitung UV dari posisi
+  akhir agar anyaman tidak melar di platform panjang.
+- **Warna runtime:** material Inspector (`PlatformVisual`, `EnemyBrain`, `Anchor`, `Checkpoint`, `PullCrate`) tetap
+  dirujuk dan ikut disetel. Warna yang dibuat dari kode (aksi Ngengat, state Gunting, kedipan putih Penjaga, state
+  Penjaga tanpa material) kini memakai `Prims.MatLike`, yaitu salinan material model dengan warna dasar lain,
+  sehingga tetap terbaca sebagai flanel atau baja, bukan plastik.
+- **Verifikasi:** jalankan menu, buka `Untai_Main`, tekan Play, lalu lihat dari jarak kamera normal: platform dan
+  Penjaga matte dengan tekstur tenun halus (bukan kilap plastik), lilitan benang paling kusam, kayu sedikit memantul,
+  jarum dan bilah Gunting mengkilap dengan pantulan langit. Ganti state musuh (dekati Penjaga, Ngengat, Gunting) dan
+  pastikan warnanya berubah tanpa kembali mengkilap. Console harus bebas peringatan "belum ada di tabel".
+- **Menyetel:** ubah angka di `Profiles` (smoothness, metallic, Normal Scale, tiling per meter) atau pindahkan nama
+  material di `Table`, lalu jalankan menu lagi. Perubahan langsung di Inspector akan tertimpa saat menu diulang.
 
 ## Mekanik Benang
 
