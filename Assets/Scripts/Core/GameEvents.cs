@@ -18,19 +18,22 @@ namespace Untai.Core
         /// <summary>Indeks chunk yang baru dimasuki pemain.</summary>
         public static event Action<int> ChunkEntered;
         public static event Action GoalReached;
+        /// <summary>(posisi pickup gulungan benang, bonus panjang benang) saat pickup diambil.</summary>
+        public static event Action<Vector3, float> ThreadPickedUp;
 
         public static void RaisePlayerDied(DeathCause cause) => PlayerDied?.Invoke(cause);
         public static void RaisePlayerDamaged(int amount) => PlayerDamaged?.Invoke(amount);
         public static void RaiseCheckpointReached(Vector3 pos, float ratio) => CheckpointReached?.Invoke(pos, ratio);
         public static void RaiseChunkEntered(int index) => ChunkEntered?.Invoke(index);
         public static void RaiseGoalReached() => GoalReached?.Invoke();
+        public static void RaiseThreadPickedUp(Vector3 pos, float bonus) => ThreadPickedUp?.Invoke(pos, bonus);
 
         // Bersihkan pendengar saat Play dimulai (aman bila Domain Reload dimatikan).
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             PlayerDied = null; PlayerDamaged = null; CheckpointReached = null;
-            ChunkEntered = null; GoalReached = null;
+            ChunkEntered = null; GoalReached = null; ThreadPickedUp = null;
         }
     }
 }

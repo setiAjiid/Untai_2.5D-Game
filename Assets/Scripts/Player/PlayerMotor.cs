@@ -37,7 +37,16 @@ namespace Untai.Player
         public Rigidbody Body { get; private set; }
         public float FacingSign { get; private set; } = 1f;
 
+        /// <summary>Dipicu saat lompat dari tanah (termasuk coyote time). Murni notifikasi untuk efek.</summary>
+        public event System.Action Jumped;
+        /// <summary>
+        /// Dipicu saat kembali menyentuh tanah setelah di udara. Argumen: kecepatan jatuh (positif, unit/detik)
+        /// sesaat sebelum mendarat. Murni notifikasi untuk efek; tidak memengaruhi fisika.
+        /// </summary>
+        public event System.Action<float> Landed;
+
         CapsuleCollider _capsule;
+        float _lastVelocityY;
         float _coyoteTimer;
         float _jumpBufferTimer;
         bool _jumpHeld;
@@ -100,7 +109,11 @@ namespace Untai.Player
         void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+            bool wasGrounded = IsGrounded;
             IsGrounded = CheckGround();
+            // Kecepatan jatuh diambil dari langkah fisika sebelumnya (saat ini sudah diredam tumbukan).
+            if (IsGrounded && !wasGrounded) Landed?.Invoke(Mathf.Max(0f, -_lastVelocityY));
+            bool jumped = false;
             _coyoteTimer = IsGrounded ? coyoteTime : _coyoteTimer - dt;
             _jumpBufferTimer -= dt;
 
@@ -123,6 +136,7 @@ namespace Untai.Player
                     v.y = jumpVelocity;
                     _jumpBufferTimer = 0f;
                     _coyoteTimer = 0f;
+                    jumped = true;
                 }
             }
 
@@ -133,6 +147,8 @@ namespace Untai.Player
             if (v.y < -maxFallSpeed) v.y = -maxFallSpeed;
             v.z = 0f;
             Body.linearVelocity = v;
+            _lastVelocityY = v.y;
+            if (jumped) Jumped?.Invoke();
         }
 
         bool CheckGround()
@@ -154,6 +170,7 @@ namespace Untai.Player
             Body.position = position;
             transform.position = position;
             Body.linearVelocity = Vector3.zero;
+            _lastVelocityY = 0f; // respawn tidak dihitung sebagai jatuh keras
         }
 
         /// <summary>Versi primitif dari kode: kapsul + Rigidbody + PlayerMotor (fallback, juga dipakai generator prefab).</summary>

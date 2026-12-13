@@ -29,6 +29,9 @@ namespace Untai.Thread
         public Anchor Current => _current;
         public Anchor Candidate { get; private set; }
 
+        /// <summary>Dipicu setelah ayunan dilepas; argumen true bila dilepas dengan dorongan (Space). Untuk efek.</summary>
+        public event System.Action<bool> Released;
+
         PlayerMotor _motor;
         ThreadController _thread;
         Anchor _current;
@@ -107,6 +110,7 @@ namespace Untai.Thread
                 v.y = Mathf.Max(v.y, 0f) + releaseUpBoost;
                 _motor.Body.linearVelocity = v;
             }
+            Released?.Invoke(withBoost);
         }
 
         void FixedUpdate()
