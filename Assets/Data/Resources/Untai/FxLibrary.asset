@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 085433fb319f4961ab26e159e7ce446e, type: 3}
+  m_Name: FxLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::Untai.Data.FxLibrary
+  puff: {fileID: 2100000, guid: fbf411a65f0d61640b6b19dfd23c5df2, type: 2}
+  sparkle: {fileID: 2100000, guid: ab84e81c513fe0d42837a6a4424e7136, type: 2}
+  softDot: {fileID: 2100000, guid: ac7e9d96608eb3946a06d252267aed3f, type: 2}
+  threadBit: {fileID: 2100000, guid: cd07d9de222cf994385e963a3505e59b, type: 2}
+  fiber: {fileID: 2100000, guid: d00350c2505cfe54c9a15f9f74f92fd4, type: 2}
+  blobShadow: {fileID: 2100000, guid: b5eeaa847886a6e4c8cd3d13c1fef936, type: 2}
