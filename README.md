@@ -92,6 +92,8 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   emisi sorotan, dan benang bertekstur wol berpilin
 - [x] **Polish visual Batch 2**: latar berlapis (dinding wallpaper berjendela di kejauhan dengan parallax, meja kerja
   berisi perkakas jahit raksasa di tengah, jarum dan pita yang sesekali lewat di depan kamera), deterministik dari seed
+- [x] **Post-processing** hangat dan lembut: profil `VP_Untai` (Neutral, color grading hangat, Bloom khusus sorotan,
+  Vignette cokelat, DoF latar jauh), SSAO, SMAA, dan Volume di `Untai_Main` serta `TitleScreen`
 - [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
 
 ## Cara Menjalankan
@@ -575,7 +577,7 @@ Suasana "meja jahit saat senja": latar biru tua yang memudar ke horizon abu hang
 dan karakter kayu yang menonjol di depan latar yang lebih dingin.
 
 ```
-Assets/Scripts/Editor/VisualPolishSetup.cs   menu Untai > Setup Visual Polish (semua angka di bagian atas)
+Assets/Scripts/Editor/VisualPolishSetup.cs   menu Untai > Setup Visual Polish dan Untai > Setup Post Processing
 Assets/Art/Environment/T_SkyGradient.png     gradien latar per elevasi, dipakai skybox Panoramic
 Assets/Art/Environment/M_SkyGradient.mat
 Assets/Settings/VP_Untai.asset               profil post-processing Global Volume di Untai_Main
@@ -586,11 +588,8 @@ Assets/Art/Thread/M_ThreadYarn.mat           URP Particles/Unlit, dipasang ke Th
 - **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Visual Polish**. Aman diulang: tekstur,
   material, dan profil diperbarui, bukan diduplikasi. Scene `Untai_Main` dibuka dan disimpan otomatis.
 - **Isi:** latar skybox gradien dan fog linear (mulai 28 unit, jadi level di jarak kamera ~17 tetap bersih),
-  matahari hangat dengan bayangan lembut, ambient Trilight, profil Volume (Tonemapping Neutral, Color
-  Adjustments, Bloom ber-threshold 1, Vignette hangat, Split Toning, Depth of Field hanya untuk objek
-  sangat jauh), MSAA 4x di `PC_RPAsset`, dithering kamera, dan SSAO di `PC_Renderer`.
-- **Sorotan bersinar:** `M_AnchorHighlight`, `M_CheckpointActive`, dan `M_PullCrateHighlight` diberi emisi HDR
-  sehingga hanya objek itu yang tertangkap Bloom. Material lain tidak bersinar.
+  matahari hangat dengan bayangan lembut, ambient Trilight, dan benang wol. Di akhir, menu ini menjalankan
+  seluruh langkah **Untai > Setup Post Processing** (lihat bagian [Post-processing](#post-processing)).
 - **Benang:** `ThreadRenderer` memakai `LineTextureMode.Tile`; panjang satu pilinan diatur `twistLength`
   (default 0,25 unit). Warna wol dan peringatan merah saat benang menipis tetap dari warna vertex.
 - **Menyetel:** ubah angka di Inspector (`VP_Untai`, Directional Light, `PC_Renderer` > SSAO) untuk mencoba,
@@ -659,6 +658,59 @@ Assets/Scripts/Editor/BackdropSetup.cs               menu Untai > Setup Backdrop
 - **Ekspor ulang dari Blender:** jalankan
   `blender --background --factory-startup --python Art/Blender/scripts/backdrop_mid_build.py -- <root proyek>`
   (juga `backdrop_far_build.py` dan `backdrop_near_build.py`), lalu jalankan ulang **Untai > Setup Backdrop**.
+
+## Post-processing
+
+Suasana hangat dan lembut "meja jahit di sore hari". Semua langkah ada di menu **Untai > Setup Post Processing**
+(`Assets/Scripts/Editor/VisualPolishSetup.cs`, semua angka berupa konstanta di bagian atas skrip).
+
+- **Pemasangan:** hentikan Play, lalu jalankan menu. Aman diulang: profil, SSAO, kamera, dan Volume diperbarui, bukan
+  diduplikasi. Scene `Untai_Main` dan `TitleScreen` dibuka, disetel, dan disimpan otomatis, lalu scene yang sedang
+  terbuka dikembalikan. Menu ini tidak menyentuh prefab, chunk, atau skrip runtime. `SampleSceneProfile` (milik
+  template URP) tidak dipakai lagi dan tidak diubah.
+- **Profil `Assets/Settings/VP_Untai.asset`** (dipasang di Global Volume kedua scene):
+
+  | Override | Nilai utama |
+  |---|---|
+  | Tonemapping | Neutral |
+  | Color Adjustments | post exposure +0,2, contrast +10, saturation +10, color filter putih hangat (1; 0,97; 0,92) |
+  | Bloom | threshold 1,1, intensity 0,4, scatter 0,6, high quality filtering, tint hangat |
+  | Vignette | intensity 0,28, smoothness 0,4, warna cokelat tua (0,16; 0,09; 0,06) |
+  | Split Toning | bayangan biru keunguan, highlight oranye hangat, balance 0 |
+  | Shadows Midtones Highlights | bayangan sedikit kebiruan (0,95; 0,98; 1,07) |
+  | Depth of Field | Gaussian, mulai 22,1, penuh 47,0, max radius 1 |
+  | Film Grain | Thin1, intensity 0,08 (`FilmGrainEnabled = false` untuk mematikan) |
+
+  Motion Blur, Chromatic Aberration, Lens Distortion, dan Panini tidak dipakai; bila pernah ditambahkan ke profil,
+  menu membuangnya.
+- **Neutral, bukan ACES:** ACES menambah kontras, menggelapkan midtone, dan menggeser hue (oranye kayu dan emas
+  condong ke merah, kuning sorotan jadi terlalu jenuh). Digabung dengan contrast dan saturation +10, palet kain jadi
+  berat. Neutral menjaga warna dasar model; kehangatan diatur sendiri lewat color filter dan split toning.
+- **Depth of Field:** jarak dihitung dari `offset` dan `pitch` `SideFollowCamera` (dibaca dari komponennya, jadi ikut
+  bila kamera disetel ulang). Kedalaman pandang bidang Z = (Z - offset.z) cos(pitch) + offset.y sin(pitch). Bidang
+  main Z 0 berada di ~17,2 dan tetap tajam. Blur mulai di Z +5 (~22,1) dan penuh di Z +30 (~47,0), jadi dinding jauh
+  Z 38 kabur penuh, sedangkan dekorasi tengah Z 3 sampai 8 hanya sedikit lembut di bagian belakangnya.
+- **Bloom hanya untuk sorotan:** threshold sedikit di atas 1 karena knee lunak URP mulai sekitar setengah threshold,
+  sehingga kayu yang tersorot matahari tidak ikut berpendar. Emisi HDR diberikan ke `M_AnchorHighlight` (muka kancing
+  Jangkar terjangkau), `M_CheckpointActive` (lilitan Checkpoint aktif), `M_PullCrateHighlight` (panel Peti yang bisa
+  dikait), `Goal-Goal_Gold` (badan medali Goal), dan `M_Goal` (Goal cadangan). Warna emisinya adalah warna dasar
+  yang dinormalkan, dengan kanal terkuat 3 (Goal 2,5); warna dasar tidak diubah.
+- **Keyword `_EMISSION`:** URP 17 hanya mempertahankan keyword ini bila flag GI material memuat emisi. Dengan flag
+  `None`, Unity membuangnya saat material divalidasi ulang dan sorotan berhenti bersinar. Karena itu menu ini (dan
+  `BackdropSetup` untuk jendela `M_Backdrop_Far_Glow`) memakai `RealtimeEmissive`, yang tidak berefek lain karena
+  proyek tidak memakai realtime GI.
+- **SSAO** di `PC_Renderer`: intensity 0,6, radius 0,3, sumber Depth Normals, normal dan sampel Medium, blur High
+  (bilateral). Hasilnya bayangan kontak di celah platform dan di bawah kaki karakter.
+- **Anti-aliasing:** SMAA High di kamera `Untai_Main` dan `TitleScreen`, dengan Render Post Processing, HDR, dan
+  dithering menyala. MSAA di `PC_RPAsset` diturunkan dari 4x (Batch 1) ke 1 supaya tidak membayar dua kali; naikkan
+  `PcMsaaSamples` bila tepi tipis masih berkedip. `TitleScreen` sebelumnya tidak punya kamera (hanya Canvas overlay),
+  jadi menu membuat `Main Camera` berlatar hitam beserta Global Volume.
+- **Verifikasi:** jalankan menu, buka `TitleScreen`, tekan Play, lalu masuk ke game. Bandingkan dengan sebelum menu
+  dijalankan (atau matikan sementara Global Volume): sorotan Jangkar, Checkpoint aktif, Peti, dan medali Goal
+  berpendar, platform biasa tidak; tepi layar menggelap cokelat; latar jauh kabur sedangkan pemain dan platform tetap
+  tajam; ada bayangan kontak di celah platform.
+- **Menyetel:** coba angka di Inspector (`VP_Untai`, `PC_Renderer` > SSAO), lalu salin nilai yang cocok ke konstanta
+  di `VisualPolishSetup.cs` agar tidak tertimpa saat menu diulang.
 
 ## Mekanik Benang
 
