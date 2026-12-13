@@ -32,7 +32,16 @@ namespace Untai.CameraRig
         [Tooltip("Tampilkan kotak dead zone di Scene view.")]
         public bool drawDeadZoneGizmo = true;
 
+        /// <summary>
+        /// Offset visual di ruang lokal kamera (screen shake dari CameraJuice). Hanya ditambahkan ke posisi akhir;
+        /// posisi follow (SmoothDamp) disimpan terpisah sehingga shake tidak pernah memengaruhi follow.
+        /// </summary>
+        public Vector3 ShakeOffset { get; set; }
+        /// <summary>Kemiringan visual (derajat, sumbu Z kamera) dari screen shake.</summary>
+        public float ShakeRoll { get; set; }
+
         Vector3 _velocity;
+        Vector3 _followPos;
         float _lookAhead;
         float _lookAheadVel;
         float _lookAheadTarget;
@@ -55,6 +64,8 @@ namespace Untai.CameraRig
             return follow;
         }
 
+        void Awake() => _followPos = transform.position;
+
         public void SetTarget(Transform t)
         {
             target = t;
@@ -69,7 +80,8 @@ namespace Untai.CameraRig
             _lookAhead = 0f;
             _lookAheadVel = 0f;
             _lookAheadTarget = 0f;
-            transform.position = target.position + offset;
+            _followPos = target.position + offset;
+            transform.position = _followPos;
             transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
             _velocity = Vector3.zero;
         }
@@ -108,8 +120,10 @@ namespace Untai.CameraRig
             _lookAhead = Mathf.SmoothDamp(_lookAhead, _lookAheadTarget, ref _lookAheadVel, lookAheadSmooth);
 
             Vector3 desired = _focus + offset + new Vector3(_lookAhead, 0f, 0f);
-            transform.position = Vector3.SmoothDamp(transform.position, desired, ref _velocity, smoothTime);
-            transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
+            _followPos = Vector3.SmoothDamp(_followPos, desired, ref _velocity, smoothTime);
+            Quaternion rot = Quaternion.Euler(pitch, 0f, ShakeRoll);
+            transform.rotation = rot;
+            transform.position = _followPos + rot * ShakeOffset;
         }
 
         void OnDrawGizmosSelected()

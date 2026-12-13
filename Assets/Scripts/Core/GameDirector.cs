@@ -43,6 +43,7 @@ namespace Untai.Core
         public LevelBuilder Level { get; private set; }
         public EnemySpawner Spawner { get; private set; }
         public Fx.VfxDirector Vfx { get; private set; }
+        public Fx.GameFeel Feel { get; private set; }
 
         void Awake()
         {
@@ -95,7 +96,10 @@ namespace Untai.Core
             // F10: bandingkan seed yang sama di difficulty mudah dan sulit (berdampingan).
             GetOrAdd<SeedComparison>();
             CameraRig.SideFollowCamera.Attach(Player.transform);
-            // Game feel (murni visual): efek partikel bertema kain/wol dari pool yang dibuat sekali.
+            // Game feel (murni presentasi): shake kamera, zoom ayun, dan reduceMotion lewat GameFeel;
+            // efek partikel bertema kain/wol dari pool yang dibuat sekali lewat VfxDirector.
+            Feel = GetOrAdd<Fx.GameFeel>();
+            Feel.Bind(Player, Camera.main);
             Vfx = GetOrAdd<Fx.VfxDirector>();
             Vfx.Bind(Player);
 
@@ -118,6 +122,7 @@ namespace Untai.Core
             Health.ResetFull();
             Level.BuildLevel(seed, levelNumber);
             if (Vfx != null) Vfx.ClearAll();
+            if (Feel != null) Feel.ResetFeel();
             var cam = Camera.main != null ? Camera.main.GetComponent<CameraRig.SideFollowCamera>() : null;
             if (cam != null) cam.Snap();
             Flash("LEVEL " + levelNumber + "  |  SEED " + seed);
