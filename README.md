@@ -42,14 +42,14 @@ berupa primitif (kapsul dan kubus) sebagai placeholder.
 | DDA | `Assets/Scripts/DDA` | Pencatat performa, skor kesulitan rolling window, pemetaan ke parameter |
 | AI | `Assets/Scripts/AI` | Penjaga (HFSM + perception + memory), Ngengat (Utility AI + A\* + steering), Gunting (FSM penjaga jangkar), `AIProfile` (perilaku dari DDA), `Perception2D` (Line of Sight), `NavGrid2D` (grid + A\*), `Steering2D`, spawner |
 | Data | `Assets/Scripts/Data` | `GameplayParameters` (sumber tunggal parameter) dan `PrefabLibrary` (daftar prefab) |
-| Debug | `Assets/Scripts/Debug` | HUD debug dan tombol demo |
-| UI | `Assets/Scripts/UI` | `PlayerHud`: nyawa, bar benang, level dan seed, umpan balik damage |
+| Debug | `Assets/Scripts/Debug` | HUD debug (OnGUI bergaya panel flanel, F1 tampil/sembunyi) dan tombol demo |
+| UI | `Assets/Scripts/UI` | `UiTheme` (satu sumber gaya), `PlayerHud` uGUI (nyawa kancing, gulungan benang, level dan seed, umpan balik), `PauseMenuView`, `ScreenFader` (transisi), Title Screen |
 | Title | `Assets/Scripts/Title` | `TitleManager`: tombol Title Screen dan kolom seed opsional |
 | CameraRig | `Assets/Scripts/CameraRig` | Kamera follow samping, screen shake dan zoom ayun |
 | Fx | `Assets/Scripts/Fx` | Game feel: efek partikel kain/wol, hitstop, reduce motion, bayangan pendaratan |
 | Core | `Assets/Scripts/Core` | `GameDirector` (perakit sistem dan game loop), event global, input, `GameLaunch` (seed dari Title Screen) |
 | Editor | `Assets/Scripts/Editor` | Menu Untai: generator chunk, prefab, material, dan isi scene |
-| Prefab | `Assets/Prefabs/{Characters,Level,Thread}` | Player, Enemy / Platform, Checkpoint, Goal, Trap, KillZone / Anchor, ThreadPickup |
+| Prefab | `Assets/Prefabs/{Characters,Level,Thread,UI}` | Player, Enemy / Platform, Checkpoint, Goal, Trap, KillZone / Anchor, ThreadPickup |
 | Material | `Assets/Materials` | Satu material per warna (pemain, state enemy, tingkat platform, dll.) |
 
 Detail struktur folder: [docs/STRUCTURE.md](docs/STRUCTURE.md).
@@ -107,15 +107,21 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   spiral benang saat pickup, konfeti benang di checkpoint dan goal, jejak angin saat lepas ayunan, debu melayang,
   screen shake berbasis trauma, zoom saat berayun, hitstop, squash and stretch Gelendong, dan bayangan bulat penanda
   pendaratan, dengan toggle `reduceMotion` (lihat [Game Feel](#game-feel)) lewat menu **Untai > Setup Game Feel FX**
+- [x] **UI bertema kerajinan jahit**: satu sumber gaya `UiTheme`, panel flanel berjahit putus-putus dengan sudut bulat
+  dan bayangan lembut, HUD uGUI (nyawa kancing yang retak dan jatuh, gulungan benang yang menyusut), menu pause uGUI
+  dengan navigasi keyboard/gamepad, Title Screen dengan Gelendong idle, panel HUD debug senada, dan transisi layar
+  (lihat [UI dan HUD](#ui-dan-hud)) lewat menu **Untai > Setup UI**
+- [ ] Font bertema (rounded/tulisan tangan, OFL) belum ada di repo: UI memakai LiberationSans sementara
+  (lihat [Font](#font))
 - [ ] Companion Utility AI, aset visual lain, audio (belum, opsional)
 
 ## Cara Menjalankan
 
 1. Buka proyek dengan **Unity 6000.3.23f1**.
-2. Buka scene `Assets/Scenes/TitleScreen.unity` lalu tekan **Play**. Alur scene:
-   - **Start Game**: membuka `Untai_Main` dengan seed acak (atau seed dari kolom input bila diisi).
-   - **Start Game - Set Seed**: membuka `Untai_Main` dengan seed tetap 12345 (atau seed dari kolom input).
-   - **Exit**: keluar dari game. Di dalam permainan, **Esc** kembali ke Title Screen.
+2. Buka scene `Assets/Scenes/TitleScreen.unity` lalu tekan **Play**. Alur scene (mouse, atau Atas/Bawah dan Enter):
+   - **Mulai**: membuka `Untai_Main` dengan seed acak (atau seed dari kolom input bila diisi).
+   - **Mulai dengan Seed**: membuka `Untai_Main` dengan seed tetap 12345 (atau seed dari kolom input).
+   - **Keluar**: keluar dari game. Di dalam permainan, **Esc** membuka menu pause (ada **Kembali ke Title**).
 3. `Untai_Main.unity` juga bisa dimainkan langsung (seed acak karena `GameDirector.randomStartSeed = true`).
    Hierarchy scene berisi `GameDirector`, `Player` (instance prefab), `Main Camera` (dengan
    `SideFollowCamera`), `KillZone`, `Directional Light`, dan `Global Volume`. Objek level hasil PCG
@@ -152,8 +158,10 @@ Sebagian besar pengaturan sudah otomatis. Yang masih perlu dilakukan sendiri:
 - **Build Settings:** urutan otomatis `TitleScreen` (indeks 0) lalu `Untai_Main`. Jika belum, jalankan
   **Untai > Fix Build Settings Scene Order**.
 - **Title Screen:** bila tombol tidak membuka `Untai_Main` atau kolom seed belum ada, jalankan
-  **Untai > Fix Title Wiring** (mengatur `TitleManager`, `randomStartSeed`, Build Settings, dan membuat
-  kolom input seed).
+  **Untai > Fix Title Wiring** (mengatur `TitleManager`, `randomStartSeed`, Build Settings, membuat kolom input seed,
+  dan memastikan onClick ketiga tombol tanpa menggandakan listener). Tata letak bertema diatur **Untai > Setup UI**.
+- **UI (HUD, menu pause, transisi, Title Screen):** jalankan **Untai > Setup UI** setelah mengubah `UiTheme` atau
+  menaruh font baru. Tanpa menu ini game tetap jalan: HUD, menu pause, dan transisi dibangun dari kode saat Play.
 - **Prefab pickup benang dan peti tarik:** jalankan **Untai > Build Prefabs and Scene** sekali agar
   `ThreadPickup.prefab` dan `PullCrate.prefab` dibuat dan dipasang di `PrefabLibrary`. Tanpa prefab,
   keduanya tetap muncul sebagai primitif.
@@ -1090,11 +1098,92 @@ Assets/Data/Resources/Untai/FxLibrary.asset   material yang dipakai VfxDirector 
   `CameraJuice` (Main Camera), serta `PlayerSquash` dan `BlobShadow` (Player) saat Play. Untuk nilai tetap, tambahkan
   komponen tersebut ke scene/prefab lebih dulu; GameDirector hanya menambah komponen yang belum ada.
 
-## HUD Pemain
+## UI dan HUD
 
-`PlayerHud` selalu tampil (F1 hanya menyembunyikan HUD debug): kotak nyawa di kiri bawah, bar sisa benang
-yang memerah saat hampir habis, serta level dan seed di pojok kanan bawah. Saat terkena damage layar berkedip
-merah, hati yang hilang berkedip, dan karakter berkedip selama kebal. Pesan singkat muncul saat respawn.
+Seluruh UI bertema kerajinan jahit dan memakai satu sumber gaya: panel flanel cokelat tua bersudut bulat dengan tepi
+jahitan putus-putus dan bayangan lembut, tombol linen krem yang berubah menjadi wol oranye saat dipilih (dengan jarum
+kecil yang bergoyang), dan aksen benang oranye. Semua Canvas memakai Screen Space Overlay dengan CanvasScaler
+1920x1080 match 0,5, jadi tetap terbaca dari 1280x720 sampai 2560x1440 dan di rasio 16:10.
+
+```
+Assets/Scripts/UI/UiTheme.cs          ScriptableObject gaya: warna, ukuran, spasi, huruf, durasi animasi, font, sprite, prefab
+Assets/Scripts/UI/UiSprites.cs        sprite 9-slice prosedural (panel, jahitan, bayangan, kancing, gulungan, bar wol, jarum)
+Assets/Scripts/UI/UiBuilder.cs        pembangun Canvas HUD, menu pause, dan transisi (dipakai menu editor dan fallback runtime)
+Assets/Scripts/UI/PlayerHud.cs        HUD pemain uGUI
+Assets/Scripts/UI/LifeButton.cs       satu nyawa sebagai kancing (retak lalu jatuh saat hilang)
+Assets/Scripts/UI/PauseMenuView.cs    tampilan menu pause (logika jeda tetap di Core/PauseMenu.cs)
+Assets/Scripts/UI/ScreenFader.cs      transisi layar kain gelap (bertahan antar scene)
+Assets/Scripts/UI/UiButtonFx.cs       animasi tombol terpilih/disorot (waktu tak berskala)
+Assets/Scripts/UI/TitleScreenView.cs  seleksi awal dan animasi hiasan Title Screen
+Assets/Scripts/UI/TitleGelendong.cs   Gelendong idle di Title Screen
+Assets/Scripts/Debug/DebugGui.cs      gaya panel IMGUI untuk HUD debug, legenda tombol demo, dan F10
+Assets/Scripts/Editor/UiSetup.cs      menu Untai > Setup UI
+Assets/Scripts/Editor/UiFontSetup.cs  menu Untai > Setup UI Font
+Assets/Scripts/Editor/TitleScreenSetup.cs  tata letak dan diorama Title Screen (dipanggil Setup UI)
+Assets/Art/UI/                        T_Ui*.png (sprite) dan M_UiTitleText.mat (material judul)
+Assets/Prefabs/UI/                    UI_GameHud, UI_PauseMenu, UI_ScreenFader
+Assets/Data/Resources/Untai/UiTheme.asset   tema aktif yang dimuat saat runtime
+```
+
+**HUD pemain** (`PlayerHud`, selalu tampil; F1 hanya menyembunyikan HUD debug):
+
+- **Nyawa** sebagai kancing baju berwarna (oranye, sage, biru, ungu, berulang) di panel kiri bawah, di atas soket
+  jahitan putus-putus. Kancing yang hilang berkedip putih, retak, lalu jatuh berputar dan memudar selama
+  `lostHeartBlinkTime`; kancing yang kembali (respawn, level baru) muncul dengan efek pop.
+- **Benang**: gulungan kayu yang lilitan wolnya menyusut bersama bar wol berpilin. Di bawah `lowThreadRatio` warnanya
+  memucat lalu memerah dan berdenyut (makin cepat saat makin habis) dan bingkai bar menyala merah. Angka sisa benang
+  kecil di samping bar.
+- **Level dan seed** di label kanan bawah, bersama petunjuk **Esc** untuk menu.
+- **Umpan balik**: vignette merah saat terkena damage (`flashDuration`, `flashAlpha`), pesan "Kembali ke checkpoint"
+  dengan fade (`respawnMessageTime`), banner pesan `GameDirector.Flash` (level baru, goal, tombol demo), chip
+  **BENANG TEGANG**, dan petunjuk tutorial ayun.
+- Field Inspector lama dipertahankan dengan nama yang sama; ukuran (`heartSize`, `heartGap`, `barWidth`, `barHeight`)
+  kini dalam unit referensi 1920x1080, bukan pixel layar.
+- Tanpa alokasi per frame: teks hanya diubah saat nilainya berubah (angka benang lewat `TMP_Text.SetText` berformat),
+  fade lewat CanvasGroup, dan elemen yang tak terlihat dinonaktifkan.
+- `GameDirector` memakai `PlayerHud` yang ada di scene, jika tidak menginstansiasi `UI_GameHud` dari `UiTheme`, atau
+  membangunnya dari kode bila prefab belum dibuat. Fallback OnGUI lama sudah dihapus.
+
+**Menu pause** (`PauseMenu` + `PauseMenuView`): Esc atau Start membuka panel "Jeda" dengan empat tombol (Lanjutkan,
+Ulang level, Kembali ke Title, Keluar game) dan daftar kontrol serta tombol demo. Navigasi lewat EventSystem dan
+`InputSystemUIInputModule` (Atas/Bawah atau W/S atau D-pad melingkar, Enter atau South untuk menjalankan, mouse yang
+melintas ikut memilih), angka 1-4 langsung menjalankan tombol. Selama pause timeScale 0; animasi memakai waktu tak
+berskala. Input pemain dikembalikan setelah frame menu ditutup, jadi Enter/Space penutup menu tidak ikut menjadi lompat.
+EventSystem dibuat otomatis bila scene belum punya.
+
+**Transisi** (`ScreenFader`, kain gelap dengan gulungan kecil yang berputar): layar dibuka saat masuk level (termasuk
+F5/F6/F7 dan level berikutnya), ditutup sebentar saat respawn (mati, F2, R), ditutup menjelang level berikutnya setelah
+goal (tanpa mengubah `nextLevelDelay`), serta menutup lalu membuka saat pindah scene Title <-> Untai_Main. Murni
+presentasi: waktu, input, dan urutan gameplay tidak berubah. Klik ganda selama transisi diabaikan.
+
+**Title Screen**: kolom kiri berisi judul "Untai" dengan benang wol bergelombang dan jarum, subjudul, panel flanel
+berisi kolom seed dan tombol Mulai, Mulai dengan Seed, dan Keluar; tombol Mulai langsung terpilih untuk
+keyboard/gamepad. Di kanan, diorama `TitleDiorama` berisi Gelendong idle di atas meja kerja dengan bantal jarum,
+gulungan, kancing, gunting, dan dinding wallpaper berjendela dari prefab latar Untai_Main, dengan lighting hangat yang
+sama.
+
+**HUD debug** tetap OnGUI dan isinya tidak berubah (panel [1] sampai [5] dan banner alur Performance -> DDA ->
+Parameter -> Gameplay), kini dengan panel flanel gelap berjahit dan chip alur yang menyala oranye. **F1** (sudah
+dipakai `DemoHotkeys`, tidak bentrok dengan InputReader) menyembunyikan atau menampilkannya bersama legenda tombol demo
+dan garis debug AI untuk demo visual; defaultnya tampil. Panel ikut memudar saat transisi layar.
+
+**Pemasangan dan penyetelan:** hentikan Play, ubah nilai di `Assets/Data/Resources/Untai/UiTheme.asset` bila perlu,
+lalu jalankan **Untai > Setup UI**. Aman diulang: sprite ditulis ulang deterministik, warna/ukuran tema yang sudah
+diedit tidak ditimpa, slot sprite hanya diisi bila kosong, prefab UI dibangun ulang dari tema, objek Title Screen
+dipakai ulang berdasarkan nama (onClick tombol dan seed input tidak diputus), dan diorama dibangun ulang. `Untai_Main`
+tidak diubah.
+
+### Font
+
+UI memakai satu font teks dan satu font judul dari `UiTheme`. Repo belum berisi font bertema, jadi sementara dipakai
+**LiberationSans SDF** bawaan TextMesh Pro. Untuk memakai font bertema:
+
+1. Pilih font rounded atau tulisan tangan berlisensi **SIL Open Font License (OFL)**, lalu taruh file `.ttf`/`.otf`
+   di `Assets/Art/Fonts` (sertakan file lisensinya, misal `OFL.txt`). File yang namanya mengandung `Title`, `Display`,
+   atau `Heading` dipakai untuk judul; satu file saja berarti dipakai untuk keduanya.
+2. Jalankan **Untai > Setup UI Font** (membuat `<nama> SDF.asset` dengan atlas dinamis, LiberationSans sebagai
+   fallback, dan memperbarui material judul `M_UiTitleText`), lalu **Untai > Setup UI** agar prefab dan Title Screen
+   memakai font baru.
 
 ## Kontrol
 
@@ -1106,7 +1195,7 @@ merah, hati yang hilang berkedip, dan karakter berkedip selama kebal. Pesan sing
 | Shift / J dekat peti + tahan S | Kaitkan benang ke peti (menyala kuning), tahan S untuk menariknya; lepas Shift/J untuk melepas |
 | W/S | Gulung/ulur tali saat mengayun |
 | R | Respawn di checkpoint |
-| Esc / Start (gamepad) | Menu pause: lanjutkan, ulang level, kembali ke Title, keluar game, plus daftar semua shortcut |
+| Esc / Start (gamepad) | Menu pause: lanjutkan, ulang level, kembali ke Title, keluar game, plus daftar semua shortcut (Atas/Bawah, Enter/South, atau 1-4) |
 
 ## Tombol Demo
 

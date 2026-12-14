@@ -11,6 +11,7 @@
 | `Assets/Scripts/Debug` | `Untai.DebugTools` | HUD debug dan tombol demo |
 | `Assets/Scripts/CameraRig` | `Untai.CameraRig` | Kamera samping, screen shake dan zoom ayun (`CameraJuice`) |
 | `Assets/Scripts/Fx` | `Untai.Fx` | Game feel: efek partikel (`VfxDirector`), hitstop dan reduce motion (`GameFeel`), bayangan pendaratan |
+| `Assets/Scripts/UI` | `Untai.UI` | Tema UI (`UiTheme`), sprite prosedural, HUD pemain uGUI, menu pause, transisi layar, Title Screen |
 | `Assets/Scripts/Core` | `Untai.Core` | Event global, input, game loop, utilitas primitif, perbandingan seed (F10) |
 | `Assets/Scripts/Data` | `Untai.Data` | ScriptableObject parameter gameplay |
 | `Assets/Scripts/Editor` | `Untai.EditorTools` | Menu dan generator aset (khusus Editor) |
