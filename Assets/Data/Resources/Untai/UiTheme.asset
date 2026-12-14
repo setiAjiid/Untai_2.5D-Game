@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1a4313d512568343b1da7b56c5f9e55, type: 3}
+  m_Name: UiTheme
+  m_EditorClassIdentifier: Assembly-CSharp::Untai.UI.UiTheme
+  felt: {r: 0.27, g: 0.19, b: 0.16, a: 0.93}
+  feltDebug: {r: 0.16, g: 0.11, b: 0.1, a: 0.86}
+  linen: {r: 0.95, g: 0.88, b: 0.75, a: 1}
+  stitch: {r: 0.96, g: 0.86, b: 0.68, a: 0.85}
+  stitchOnLinen: {r: 0.55, g: 0.38, b: 0.26, a: 0.8}
+  wood: {r: 0.72, g: 0.5, b: 0.3, a: 1}
+  shadow: {r: 0.08, g: 0.04, b: 0.02, a: 0.5}
+  overlay: {r: 0.1, g: 0.06, b: 0.05, a: 0.62}
+  fade: {r: 0.14, g: 0.09, b: 0.08, a: 1}
+  wool: {r: 0.95, g: 0.56, b: 0.24, a: 1}
+  woolPale: {r: 0.97, g: 0.86, b: 0.7, a: 1}
+  danger: {r: 0.88, g: 0.22, b: 0.2, a: 1}
+  sage: {r: 0.56, g: 0.68, b: 0.52, a: 1}
+  blue: {r: 0.45, g: 0.62, b: 0.84, a: 1}
+  purple: {r: 0.62, g: 0.48, b: 0.74, a: 1}
+  metal: {r: 0.82, g: 0.84, b: 0.88, a: 1}
+  lifeColors:
+  - {r: 0.95, g: 0.56, b: 0.24, a: 1}
+  - {r: 0.56, g: 0.68, b: 0.52, a: 1}
+  - {r: 0.45, g: 0.62, b: 0.84, a: 1}
+  - {r: 0.62, g: 0.48, b: 0.74, a: 1}
+  - {r: 0.9, g: 0.45, b: 0.5, a: 1}
+  textLight: {r: 0.99, g: 0.95, b: 0.87, a: 1}
+  textDark: {r: 0.26, g: 0.16, b: 0.11, a: 1}
+  textMuted: {r: 0.86, g: 0.77, b: 0.64, a: 1}
+  textKey: {r: 0.62, g: 0.8, b: 0.95, a: 1}
+  referenceResolution: {x: 1920, y: 1080}
+  matchWidthOrHeight: 0.5
+  cornerScale: 1
+  screenMargin: 36
+  padding: 26
+  spacing: 14
+  buttonHeight: 68
+  shadowOffset: 8
+  fontTitle: 190
+  fontHeading: 50
+  fontButton: 32
+  fontBody: 26
+  fontSmall: 22
+  fadeDuration: 0.35
+  panelPopDuration: 0.18
+  buttonAnimSpeed: 14
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  titleFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  titleMaterial: {fileID: 2100000, guid: 4b84f7b9635e56f439a8255ba318e09d, type: 2}
+  panelFill: {fileID: 21300000, guid: ddc0503d14612414a9830333338d174a, type: 3}
+  panelStitch: {fileID: 21300000, guid: 0f8403f843878ec48993713e14657f12, type: 3}
+  panelShadow: {fileID: 21300000, guid: c81a5050762d9d443b9608613f8c4a7a, type: 3}
+  kancing: {fileID: 21300000, guid: 752a8f067c70123438c9ee7cfbdb0eca, type: 3}
+  kancingThread: {fileID: 21300000, guid: 309de5f375d7b72409e447b3456c42ed, type: 3}
+  kancingCrack: {fileID: 21300000, guid: 3154eecc8a3432f43a2f653321ba2036, type: 3}
+  kancingSocket: {fileID: 21300000, guid: 2cc6223c068219346859020a036261ff, type: 3}
+  spoolWood: {fileID: 21300000, guid: 80e4e57b7133d3b4fab9e48357cd6cac, type: 3}
+  spoolWool: {fileID: 21300000, guid: daec18f73f5a12a4992171f8f17bd459, type: 3}
+  yarnFill: {fileID: 21300000, guid: 9310ab5286027454b9ff64d67591fae5, type: 3}
+  barTrack: {fileID: 21300000, guid: db99a8bd5fab5c44aa7fb71ad6776201, type: 3}
+  vignette: {fileID: 21300000, guid: a2c1553756ce10f43a8f557c1aa90fb2, type: 3}
+  threadSquiggle: {fileID: 21300000, guid: bce8823f1bc27ce419048d84ee44a160, type: 3}
+  needle: {fileID: 21300000, guid: d9056ad86b938834d99e4e042f3a29a3, type: 3}
+  softDot: {fileID: 21300000, guid: ddf3bbab9cb3a304c8dbb5c44bfeb9f0, type: 3}
+  sideShade: {fileID: 21300000, guid: 6ee31de16793e09419a9723814f2ef0f, type: 3}
+  hudPrefab: {fileID: 3426943838541186285, guid: b03730c6090015442953f4c568d3156a, type: 3}
+  pausePrefab: {fileID: 7751363945839109377, guid: aa449fb5f712e1241ae1f43dafa24e99, type: 3}
+  faderPrefab: {fileID: 5268404090971693920, guid: 4fd88fedac536a7428e7f848468399fa, type: 3}
