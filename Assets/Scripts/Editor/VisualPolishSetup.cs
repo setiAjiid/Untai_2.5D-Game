@@ -162,6 +162,36 @@ namespace Untai.EditorTools
         static readonly Color AmbientEquator = new Color(0.42f, 0.40f, 0.42f);
         static readonly Color AmbientGround = new Color(0.24f, 0.20f, 0.18f);
 
+        /// <summary>
+        /// Lighting hangat yang sama dengan Untai_Main untuk scene yang sedang terbuka (dipakai diorama Title Screen
+        /// dari menu Untai > Setup UI): langit gradien, ambient trilight, fog, dan matahari.
+        /// </summary>
+        internal static void ApplyWarmLighting(Light sun, Camera cam)
+        {
+            var skyMat = AssetDatabase.LoadAssetAtPath<Material>(SkyMaterialPath);
+            if (skyMat != null) RenderSettings.skybox = skyMat;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = AmbientSky;
+            RenderSettings.ambientEquatorColor = AmbientEquator;
+            RenderSettings.ambientGroundColor = AmbientGround;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = FogColor;
+            RenderSettings.fogStartDistance = FogStart;
+            RenderSettings.fogEndDistance = FogEnd;
+            if (sun != null)
+            {
+                sun.type = LightType.Directional;
+                sun.color = SunColor;
+                sun.intensity = SunIntensity;
+                sun.transform.rotation = Quaternion.Euler(SunEuler);
+                sun.shadows = LightShadows.Soft;
+                sun.shadowStrength = 0.8f;
+                RenderSettings.sun = sun;
+            }
+            if (cam != null && skyMat != null) cam.clearFlags = CameraClearFlags.Skybox;
+        }
+
         [MenuItem("Untai/Setup Post Processing")]
         public static void RunPostProcessing()
         {
