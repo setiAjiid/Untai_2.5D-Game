@@ -198,7 +198,7 @@ namespace Untai.Core
         void HideOtherHud()
         {
             _hidden.Clear();
-            Hide(_director.GetComponent<UI.PlayerHud>());
+            Hide(_director.Hud);
             Hide(_director.GetComponent<DebugTools.DebugHud>());
             Hide(_director.GetComponent<DebugTools.DemoHotkeys>());
             // Esc tidak membuka menu pause selama perbandingan (keduanya memakai timeScale 0).
@@ -286,7 +286,7 @@ namespace Untai.Core
 
             float w = Screen.width - 16f;
             const float chartW = 190f;
-            GUI.Box(new Rect(8f, 8f, w, 168f), GUIContent.none);
+            DebugTools.DebugGui.Panel(new Rect(8f, 8f, w, 168f));
             GUI.Label(new Rect(16f, 12f, w, 22f),
                 "SEED " + _seed + ": generate ulang dengan seed sama, difficulty berbeda" +
                 (TestKinds ? "   [uji jenis musuh: ON]" : ""), _titleStyle);
@@ -302,7 +302,7 @@ namespace Untai.Core
                 "<color=#b359f2>ungu</color> Gunting   <color=#ff9926>oranye</color> Ngengat   putih rentang patroli", _style);
 
             var r = new Rect(8f, Screen.height - 34f, w, 26f);
-            GUI.Box(r, GUIContent.none);
+            DebugTools.DebugGui.Panel(r);
             GUI.Label(new Rect(16f, r.y + 4f, w - 16f, 20f),
                 "A/D geser   W/S zoom   1 main versi mudah   2 main versi sulit   G uji Gunting/Ngengat   F10 tutup   " +
                 "|  grafik: garis kuning = target kurva ketegangan, batang = ketegangan chunk terpilih", _style);
