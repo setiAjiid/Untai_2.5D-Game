@@ -121,6 +121,7 @@ namespace Untai.Core
             bool title = TitleAvailable;
             _view.SetLabel(TitleIndex, UiBuilder.PauseLabels[TitleIndex] + (title ? "" : TitleMissingSuffix), title, NumberHex);
             _view.Show(0);
+            Audio.AudioDirector.SetPaused(true);
         }
 
         static string s_NumberHex;
@@ -152,6 +153,7 @@ namespace Untai.Core
             if (_demoHotkeys != null) _demoHotkeys.enabled = true;
             _demoHotkeys = null;
             if (_view != null) _view.Hide();
+            Audio.AudioDirector.SetPaused(false);
         }
 
         void Run(int action)

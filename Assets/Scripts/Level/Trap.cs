@@ -10,6 +10,12 @@ namespace Untai.Level
     {
         public int damage = 1;
 
+        /// <summary>Jebakan mengenai pemain (posisi jebakan). Dipakai audio; tidak memengaruhi gameplay.</summary>
+        public static event System.Action<Vector3> Triggered;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Triggered = null;
+
         public static readonly Color DefaultColor = new Color(0.9f, 0.2f, 0.2f);
 
         /// <summary>Buat jebakan dari prefab PrefabLibrary, atau primitif bila prefab kosong.</summary>
@@ -47,7 +53,9 @@ namespace Untai.Level
         void OnTriggerStay(Collider other)
         {
             var hp = other.attachedRigidbody != null ? other.attachedRigidbody.GetComponent<PlayerHealth>() : null;
-            if (hp != null) hp.TakeDamage(damage, transform.position);
+            if (hp == null || hp.IsInvulnerable) return;
+            Triggered?.Invoke(transform.position);
+            hp.TakeDamage(damage, transform.position);
         }
     }
 }

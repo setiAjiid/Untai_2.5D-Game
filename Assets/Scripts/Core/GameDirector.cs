@@ -44,6 +44,7 @@ namespace Untai.Core
         public EnemySpawner Spawner { get; private set; }
         public Fx.VfxDirector Vfx { get; private set; }
         public Fx.GameFeel Feel { get; private set; }
+        public global::Untai.Audio.AudioDirector Audio { get; private set; }
         public UI.PlayerHud Hud { get; private set; }
 
         void Awake()
@@ -110,6 +111,9 @@ namespace Untai.Core
             Feel.Bind(Player, Camera.main);
             Vfx = GetOrAdd<Fx.VfxDirector>();
             Vfx.Bind(Player);
+            // Musik, ambience, dan SFX (murni presentasi; bertahan antar scene).
+            Audio = global::Untai.Audio.AudioDirector.Ensure();
+            Audio.Bind(Player);
 
             // Parameter awal DDA diterapkan sebelum chunk pertama dirakit.
             Dda.Initialize();
@@ -131,6 +135,7 @@ namespace Untai.Core
             Health.ResetFull();
             Level.BuildLevel(seed, levelNumber);
             if (Vfx != null) Vfx.ClearAll();
+            if (Audio != null) Audio.OnLevelStarted();
             if (Feel != null) Feel.ResetFeel();
             var cam = Camera.main != null ? Camera.main.GetComponent<CameraRig.SideFollowCamera>() : null;
             if (cam != null) cam.Snap();

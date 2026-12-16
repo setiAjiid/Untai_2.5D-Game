@@ -66,6 +66,8 @@ namespace Untai.AI
         public bool SeesTarget { get; private set; }
         /// <summary>Pemain dalam jarak dan arah pandang, tetapi Line of Sight terhalang.</summary>
         public bool SightBlocked { get; private set; }
+        /// <summary>Sedang menerjang (fase kedua Attack, setelah ancang-ancang).</summary>
+        public bool IsLunging => _lunging;
         /// <summary>Titik tabrakan raycast Line of Sight saat terhalang.</summary>
         public Vector3 SightBlockPoint { get; private set; }
         /// <summary>Titik asal raycast penglihatan (setinggi visor).</summary>

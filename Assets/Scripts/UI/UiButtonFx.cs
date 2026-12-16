@@ -37,21 +37,38 @@ namespace Untai.UI
         bool _lastInteractable = true;
         Vector2 _markerBase;
 
+        int _enabledFrame;
+
         void Awake()
         {
             _selectable = GetComponent<Selectable>();
             if (marker != null) _markerBase = marker.anchoredPosition;
+            if (_selectable is Button button) button.onClick.AddListener(PlayClick);
+        }
+
+        /// <summary>Klik/Submit: tombol "Kembali"/"Keluar" memakai suara kembali, sisanya suara klik.</summary>
+        void PlayClick()
+        {
+            string text = label != null ? label.text : "";
+            bool back = text.Contains("Kembali") || text.Contains("Keluar");
+            Audio.AudioDirector.Ui(back ? "sfx_ui_back" : "sfx_ui_click");
         }
 
         void OnEnable()
         {
             _t = -1f; // terapkan ulang tampilan saat aktif
+            _enabledFrame = Time.frameCount;
             _pressed = false;
             var es = EventSystem.current;
             _selected = es != null && es.currentSelectedGameObject == gameObject;
         }
 
-        public void OnSelect(BaseEventData e) => _selected = true;
+        public void OnSelect(BaseEventData e)
+        {
+            // Sorotan awal saat menu baru terbuka tidak berbunyi; perpindahan sorotan berikutnya berbunyi.
+            if (!_selected && Time.frameCount > _enabledFrame + 1) Audio.AudioDirector.Ui("sfx_ui_hover", 0.8f);
+            _selected = true;
+        }
         public void OnDeselect(BaseEventData e) { _selected = false; _pressed = false; }
         public void OnPointerDown(PointerEventData e) => _pressed = true;
         public void OnPointerUp(PointerEventData e) => _pressed = false;

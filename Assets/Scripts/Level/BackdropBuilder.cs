@@ -56,6 +56,12 @@ namespace Untai.Level
 
         enum Layer { Far, Mid, Near }
 
+        /// <summary>Objek lapisan depan yang sedang ada (dibaca AudioDirector untuk suara benda lewat).</summary>
+        public static readonly List<Transform> NearItems = new List<Transform>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetNearItems() => NearItems.Clear();
+
         public BackdropLibrary Library => _lib;
 
         /// <summary>Hubungkan ke LevelBuilder utama. Panggil sebelum level pertama dibangun.</summary>
@@ -352,14 +358,16 @@ namespace Untai.Level
 
         void Spawn(BackdropItem item, Vector3 pos, Quaternion rot, float scale, Transform parent, Layer layer)
         {
-            if (item.prefab != null) Place(item.prefab, pos, rot, Vector3.one * scale, parent, layer, item.label);
+            GameObject go;
+            if (item.prefab != null) go = Place(item.prefab, pos, rot, Vector3.one * scale, parent, layer, item.label);
             else
             {
                 var size = item.fallbackSize * scale;
                 var color = layer == Layer.Near ? _lib.nearColor : item.fallbackColor;
                 // Pivot primitif di tengah: geser agar dasarnya di pos (sama dengan origin model Blender).
-                Fallback(item.fallbackShape, size, color, pos + rot * (Vector3.up * size.y * 0.5f), rot, parent, layer, item.label);
+                go = Fallback(item.fallbackShape, size, color, pos + rot * (Vector3.up * size.y * 0.5f), rot, parent, layer, item.label);
             }
+            if (layer == Layer.Near && go != null && Application.isPlaying) NearItems.Add(go.transform);
         }
 
         /// <summary>Instansiasi prefab. Lapisan jauh: pos lokal terhadap ubin; lapisan lain: pos dan rot dunia.</summary>

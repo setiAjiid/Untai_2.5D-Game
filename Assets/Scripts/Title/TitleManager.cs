@@ -24,6 +24,13 @@ public class TitleManager : MonoBehaviour
     [Tooltip("Kolom input seed (opsional).")]
     public TMP_InputField seedInput;
 
+    void Start()
+    {
+        // Ketukan kecil tiap karakter seed diketik.
+        if (seedInput != null)
+            seedInput.onValueChanged.AddListener(_ => Untai.Audio.AudioDirector.Ui("sfx_seed_type", 0.7f, 0.06f));
+    }
+
     public void GoToMainScene()
     {
         if (ScreenFader.IsBusy) return;

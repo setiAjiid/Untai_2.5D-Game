@@ -71,6 +71,7 @@ namespace Untai.UI
         {
             var f = Ensure();
             if (f._onDone != null) return; // klik ganda diabaikan
+            Audio.AudioDirector.Ui("sfx_screen_transition");
             f.Play(f._alpha, 1f, duration < 0f ? DefaultDuration : duration, action ?? NoOp);
         }
 

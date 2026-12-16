@@ -122,3 +122,8 @@ Thumbs.db
 # Folder build lokal dan hasil export
 /[Bb]uilds/
 /[Oo]bj/
+
+# Bahan audisi audio (unduhan mentah dan hasil olah sementara; tidak dipakai game)
+/AudioCandidates/
+/docs/audio_audition.html
+/docs/audio_bgm_audition.html
