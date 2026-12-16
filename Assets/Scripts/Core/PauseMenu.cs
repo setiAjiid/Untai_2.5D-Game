@@ -106,7 +106,7 @@ namespace Untai.Core
 
         public void Pause()
         {
-            if (IsPaused || _director == null || _director.Player == null) return;
+            if (IsPaused || LevelCompleteMenu.IsOpen || _director == null || _director.Player == null) return;
             EnsureView();
             IsPaused = true;
             _prevTimeScale = Time.timeScale;

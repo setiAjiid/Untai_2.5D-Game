@@ -45,6 +45,7 @@ namespace Untai.Core
         public Fx.VfxDirector Vfx { get; private set; }
         public Fx.GameFeel Feel { get; private set; }
         public global::Untai.Audio.AudioDirector Audio { get; private set; }
+        public LevelCompleteMenu Complete { get; private set; }
         public UI.PlayerHud Hud { get; private set; }
 
         void Awake()
@@ -98,6 +99,7 @@ namespace Untai.Core
             GetOrAdd<DebugTools.DemoHotkeys>();
             // Esc / Start: menu pause dengan daftar shortcut, kembali ke Title, dan keluar game.
             GetOrAdd<PauseMenu>();
+            Complete = GetOrAdd<LevelCompleteMenu>();
             // F10: bandingkan seed yang sama di difficulty mudah dan sulit (berdampingan).
             GetOrAdd<SeedComparison>();
             CameraRig.SideFollowCamera.Attach(Player.transform);
@@ -127,12 +129,14 @@ namespace Untai.Core
         /// <summary>Bangun level dari seed; riwayat performa dan DDA tetap berlanjut antar level.</summary>
         public void BuildLevel(int seed, int levelNumber)
         {
-            CancelInvoke(nameof(NextLevel));
-            CancelInvoke(nameof(CoverBeforeNextLevel));
+            if (Complete != null) Complete.Close();
             _levelComplete = false;
             Player.InputEnabled = true;
             Tracker.BeginLevel();
             Health.ResetFull();
+            _levelStartTime = Time.time;
+            _deathsAtStart = Tracker.TotalDeaths;
+            _fallsAtStart = Tracker.TotalFalls;
             Level.BuildLevel(seed, levelNumber);
             if (Vfx != null) Vfx.ClearAll();
             if (Audio != null) Audio.OnLevelStarted();
@@ -146,10 +150,11 @@ namespace Untai.Core
 
         // ---------------- Game loop ----------------
 
-        public float nextLevelDelay = 2.5f;
         [Tooltip("Scene Title Screen (menu pause > Kembali ke Title).")]
         public string titleSceneName = "TitleScreen";
         bool _levelComplete;
+        float _levelStartTime;
+        int _deathsAtStart, _fallsAtStart;
         readonly System.Random _seedRng = new System.Random();
 
         void OnEnable() => GameEvents.GoalReached += OnGoalReached;
@@ -162,17 +167,30 @@ namespace Untai.Core
 
         void OnBeforeRespawn() => UI.ScreenFader.Dip(0.85f);
 
-        /// <summary>Tutup layar tepat sebelum level berikutnya dirakit; BuildLevel membukanya lagi.</summary>
-        void CoverBeforeNextLevel() => UI.ScreenFader.FadeTo(1f);
-
+        /// <summary>Goal: input mati, lalu layar Level Selesai (LevelCompleteMenu) dengan ringkasan level.</summary>
         void OnGoalReached()
         {
             if (_levelComplete) return;
             _levelComplete = true;
             Player.InputEnabled = false;
-            Flash("LEVEL " + Level.LevelNumber + " SELESAI!  Lanjut ke level berikutnya...", nextLevelDelay);
-            Invoke(nameof(NextLevel), nextLevelDelay);
-            Invoke(nameof(CoverBeforeNextLevel), Mathf.Max(0f, nextLevelDelay - UI.UiTheme.Active.fadeDuration));
+            if (Complete == null) Complete = GetOrAdd<LevelCompleteMenu>();
+            Complete.Open("Level " + Level.LevelNumber + " Selesai!", LevelSummary());
+        }
+
+        /// <summary>Ringkasan untuk layar Level Selesai (rich text TMP).</summary>
+        string LevelSummary()
+        {
+            var t = UI.UiTheme.Active;
+            string key = UI.UiTheme.Hex(t.textKey), muted = UI.UiTheme.Hex(t.textMuted);
+            int seconds = Mathf.Max(0, Mathf.RoundToInt(Time.time - _levelStartTime));
+            int deaths = Tracker.TotalDeaths - _deathsAtStart;
+            int falls = Tracker.TotalFalls - _fallsAtStart;
+            int thread = Mathf.RoundToInt(Mathf.Clamp01(Thread.RemainingRatio) * 100f);
+            string Row(string label, string value) => "<color=#" + key + "><b>" + label + "</b></color>  " + value + "\n";
+            return Row("Waktu", (seconds / 60) + ":" + (seconds % 60).ToString("00"))
+                 + Row("Mati", deaths + (falls > 0 ? "  (" + falls + " karena jatuh)" : ""))
+                 + Row("Sisa benang", thread + "%")
+                 + "<color=#" + muted + "><size=85%>Seed " + Level.Seed + "</size></color>";
         }
 
         /// <summary>Seed level berikutnya diturunkan dari seed sekarang (deterministik).</summary>

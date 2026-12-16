@@ -563,6 +563,72 @@ namespace Untai.UI
             "<color=#" + numberHex + ">" + (index + 1) + "</color>   " + text;
 
         // =============================================================================================
+        // Layar Level Selesai
+        // =============================================================================================
+
+        public static readonly string[] LevelCompleteLabels = { "Lanjut ke level berikutnya", "Ulang level (seed sama)", "Kembali ke Title" };
+
+        /// <summary>Layar Level Selesai, dibangun dari tema (tanpa prefab; dipasang LevelCompleteMenu saat Play).</summary>
+        public static LevelCompleteView InstantiateLevelComplete()
+        {
+            var go = BuildLevelComplete(UiTheme.Active);
+            go.name = "UI_LevelComplete";
+            return go.GetComponent<LevelCompleteView>();
+        }
+
+        public static GameObject BuildLevelComplete(UiTheme t)
+        {
+            // Satu tingkat di atas menu pause, di bawah fader (transisi kain tetap menutupi layar ini).
+            var canvas = CreateCanvas("UI_LevelComplete", PauseSortingOrder + 1, t, true);
+            var root = (RectTransform)canvas.transform;
+            var view = canvas.gameObject.AddComponent<LevelCompleteView>();
+            view.canvas = canvas;
+            view.group = canvas.gameObject.AddComponent<CanvasGroup>();
+
+            var dim = Img("Overlay", root, null, t.overlay);
+            Stretch(dim.rectTransform);
+            dim.raycastTarget = true;
+            var vig = Img("Vignette", root, t.Get(UiSprites.Kind.Vignette), Fade(t.fade, 0.7f));
+            Stretch(vig.rectTransform);
+
+            const float w = 900f, h = 760f;
+            var panel = FeltPanel("Panel", root, t, t.felt, t.stitch, new Vector2(w, h));
+            Place(panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, panel.sizeDelta);
+            view.panel = panel;
+
+            var title = Text("Title", panel, t, "Level Selesai!", t.fontHeading * 1.3f, t.textLight, TextAlignmentOptions.Center, FontStyles.Bold);
+            title.font = t.TitleFont;
+            title.fontSharedMaterial = t.titleMaterial != null ? t.titleMaterial : t.TitleFont.material;
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(w - 120f, 90f));
+            view.titleText = title;
+            var squiggle = Img("Thread", panel, t.Get(UiSprites.Kind.ThreadSquiggle), t.wool);
+            Place(squiggle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(330f, 34f));
+
+            view.statsText = Text("Stats", panel, t, "", 26f, t.textLight, TextAlignmentOptions.Top);
+            Place(view.statsText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -180f), new Vector2(w - 160f, 210f));
+            view.statsText.lineSpacing = 8f;
+
+            var buttons = new Button[LevelCompleteLabels.Length];
+            string num = UiTheme.Hex(Color.Lerp(t.wool, t.textDark, 0.35f));
+            float top = -410f;
+            for (int i = 0; i < LevelCompleteLabels.Length; i++)
+            {
+                var b = MakeButton("Button" + (i + 1), panel, t, "", new Vector2(PauseButtonWidth, t.buttonHeight));
+                Place((RectTransform)b.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                    new Vector2(0f, top - i * (t.buttonHeight + 20f)), new Vector2(PauseButtonWidth, t.buttonHeight));
+                var label = b.GetComponentInChildren<TMP_Text>(true);
+                label.alignment = TextAlignmentOptions.Left;
+                label.rectTransform.offsetMin = new Vector2(28f, label.rectTransform.offsetMin.y);
+                label.text = PauseLabel(i, LevelCompleteLabels[i], num);
+                buttons[i] = b;
+            }
+            ChainVertical(buttons, true);
+            view.buttons = buttons;
+
+            return canvas.gameObject;
+        }
+
+        // =============================================================================================
         // Transisi layar
         // =============================================================================================
 

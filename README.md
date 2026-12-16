@@ -1098,6 +1098,35 @@ Assets/Data/Resources/Untai/FxLibrary.asset   material yang dipakai VfxDirector 
   `CameraJuice` (Main Camera), serta `PlayerSquash` dan `BlobShadow` (Player) saat Play. Untuk nilai tetap, tambahkan
   komponen tersebut ke scene/prefab lebih dulu; GameDirector hanya menambah komponen yang belum ada.
 
+## Audio
+Musik, ambience, dan 44 SFX bertema kerajinan jahit (kayu, kain, wol, kancing). Daftar kebutuhan dan titik
+pemicunya ada di [docs/AUDIO_LIST.md](docs/AUDIO_LIST.md), sumber dan lisensinya di
+[docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md).
+
+- **Pemasangan:** tidak ada langkah manual. `AudioDirector` (`Assets/Scripts/Audio/`) dibuat otomatis saat game mulai,
+  bertahan antar scene, dan dihubungkan ke pemain oleh `GameDirector`. Klip dimuat dari
+  `Assets/Data/Resources/Untai/Audio/Sfx` dan `.../Music`; akhiran `_01`, `_02`, ... adalah varian yang dipilih acak.
+  Import settings diterapkan `AudioImportSettings` (SFX Decompress On Load, musik Streaming).
+- **Loudness:** semua file sudah dinormalisasi sebelum masuk proyek, dengan target per peran (momen penting -14,
+  aksi inti -17, detail kecil -21, loop -24, UI -20/-23 LUFS; musik -21, jingle -18, ambience -34 LUFS) dan
+  true peak di bawah -1 dBFS. Volume di `AudioDirector` hanya keseimbangan antarkategori.
+- **Musik:** Title Screen memutar `bgm_title`. Gameplay memutar `bgm_level_calm` dan crossfade ke `bgm_level_tense`
+  saat Penjaga mengejar di dekat pemain atau pada chunk fase Puncak kurva ketegangan (minimal 8 detik per suasana).
+  Goal memutar jingle menang di bawah layar Level Selesai; jingle memudar saat tombol dipilih. Kematian memutar
+  sengatan pendek 3 detik dari Icy Game Over yang memudar begitu pemain bergerak lagi (tanpa layar game over).
+  Jingle juga otomatis memudar setiap level baru dirakit dan setiap pindah scene, jadi tidak pernah terbawa ke
+  gameplay.
+  Menu pause meredam musik dengan low-pass dan menghentikan sementara SFX dunia.
+- **Suara 3D:** suara musuh, jangkar, jebakan, dan goal memakai spatial blend 0,7 dengan listener di bidang
+  permainan (z = 0) yang mengikuti kamera, sehingga panning kiri-kanan terasa tanpa jarak kamera meredam suara.
+  Loop yang menempel di objek (kepak Ngengat, kilau goal) memakai 3D penuh dan jangkauan pendek; kepak hanya
+  terdengar dari 2 Ngengat terdekat. Seruan Penjaga mulai mengejar dibatasi satu per 10 detik untuk semua Penjaga,
+  karena Penjaga saling memberi alarm dan bisa mengejar bersamaan.
+- **Menyetel:** volume master/musik/SFX/UI/ambience dan parameter musik adalah field di Inspector objek
+  `AudioDirector` (DontDestroyOnLoad) saat Play.
+- **Kredit wajib:** "House In a Forest (Loop)" oleh HorrorPen (CC BY 3.0) dan "The Castle Mice (Looping)" oleh
+  Eric Matyas, soundimage.org (CC BY 4.0). Sisanya CC0.
+
 ## UI dan HUD
 
 Seluruh UI bertema kerajinan jahit dan memakai satu sumber gaya: panel flanel cokelat tua bersudut bulat dengan tepi
@@ -1112,6 +1141,7 @@ Assets/Scripts/UI/UiBuilder.cs        pembangun Canvas HUD, menu pause, dan tran
 Assets/Scripts/UI/PlayerHud.cs        HUD pemain uGUI
 Assets/Scripts/UI/LifeButton.cs       satu nyawa sebagai kancing (retak lalu jatuh saat hilang)
 Assets/Scripts/UI/PauseMenuView.cs    tampilan menu pause (logika jeda tetap di Core/PauseMenu.cs)
+Assets/Scripts/UI/LevelCompleteView.cs tampilan layar Level Selesai (alurnya di Core/LevelCompleteMenu.cs)
 Assets/Scripts/UI/ScreenFader.cs      transisi layar kain gelap (bertahan antar scene)
 Assets/Scripts/UI/UiButtonFx.cs       animasi tombol terpilih/disorot (waktu tak berskala)
 Assets/Scripts/UI/TitleScreenView.cs  seleksi awal dan animasi hiasan Title Screen
@@ -1151,9 +1181,17 @@ melintas ikut memilih), angka 1-4 langsung menjalankan tombol. Selama pause time
 berskala. Input pemain dikembalikan setelah frame menu ditutup, jadi Enter/Space penutup menu tidak ikut menjadi lompat.
 EventSystem dibuat otomatis bila scene belum punya.
 
+**Layar Level Selesai** (`LevelCompleteMenu` + `LevelCompleteView`): saat goal tercapai, input pemain mati dan
+jingle menang berbunyi; `showDelay` detik kemudian (bawaan 1,2) panel "Level N Selesai!" muncul berisi waktu, jumlah
+mati (dan yang karena jatuh), sisa benang, dan seed, dengan tiga tombol: Lanjut ke level berikutnya, Ulang level (seed
+sama), dan Kembali ke Title. Navigasi sama dengan menu pause, angka 1-3 langsung menjalankan tombol. Selama layar
+tampil timeScale 0 (musuh dan timer DDA berhenti), menu pause dan tombol demo nonaktif. Memilih tombol memudarkan
+jingle, menutup layar dengan kain, lalu merakit level. Layar dibangun dari tema saat Play (tanpa prefab). Tidak ada
+layar game over: mati langsung respawn di checkpoint dengan nyawa penuh, sesuai desain dan cara DDA membaca kematian.
+
 **Transisi** (`ScreenFader`, kain gelap dengan gulungan kecil yang berputar): layar dibuka saat masuk level (termasuk
-F5/F6/F7 dan level berikutnya), ditutup sebentar saat respawn (mati, F2, R), ditutup menjelang level berikutnya setelah
-goal (tanpa mengubah `nextLevelDelay`), serta menutup lalu membuka saat pindah scene Title <-> Untai_Main. Murni
+F5/F6/F7 dan level berikutnya), ditutup sebentar saat respawn (mati, F2, R), ditutup setelah memilih tombol di layar Level
+Selesai, serta menutup lalu membuka saat pindah scene Title <-> Untai_Main. Murni
 presentasi: waktu, input, dan urutan gameplay tidak berubah. Klik ganda selama transisi diabaikan.
 
 **Title Screen**: kolom kiri berisi judul "Untai" dengan benang wol bergelombang dan jarum, subjudul, panel flanel
