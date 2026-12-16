@@ -1,4 +1,4 @@
-# Untai (nama sementara)
+# Untai
 
 Prototipe platformer 2.5D untuk **Project EAS mata kuliah Game Cerdas**, kelompok **Mi Ayam**.
 
@@ -28,8 +28,8 @@ Player Performance -> DDA -> parameter PCG & Game AI -> Perubahan Gameplay
 ```
 
 Inspirasi mekanik benang: *Unravel Two* (Coldwood Interactive). Untai **bukan tiruan**:
-tidak memakai nama, karakter, level, maupun aset dari game tersebut. Seluruh visual saat ini
-berupa primitif (kapsul dan kubus) sebagai placeholder.
+tidak memakai nama, karakter, level, maupun aset dari game tersebut. Seluruh model karakter dan objek
+(Gelendong, Penjaga, Ngengat, Gunting, dan properti level) adalah desain orisinal yang dibuat di Blender.
 
 ## Peta Modul
 
