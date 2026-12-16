@@ -332,7 +332,7 @@ MonoBehaviour:
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
   m_RenderPostProcessing: 1
-  m_Antialiasing: 0
+  m_Antialiasing: 2
   m_AntialiasingQuality: 2
   m_StopNaN: 0
   m_Dithering: 1
@@ -370,6 +370,12 @@ MonoBehaviour:
   lookAheadDistance: 3
   lookAheadSmooth: 0.6
   pitch: 5
+  useDeadZone: 1
+  deadZoneHalfWidth: 1.5
+  deadZoneUp: 2.5
+  deadZoneDown: 0.75
+  lookAheadMinSpeed: 0.5
+  drawDeadZoneGizmo: 1
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0

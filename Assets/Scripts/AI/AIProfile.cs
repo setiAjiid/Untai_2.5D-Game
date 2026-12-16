@@ -119,8 +119,31 @@ namespace Untai.AI
         /// <summary>Gunting memutus benang saat pemain berayun (pemain terlepas dari jangkar).</summary>
         public static event Action ThreadCut;
 
+        /// <summary>
+        /// Versi berposisi dari ThreadBitten: (titik gigitan di dunia, panjang yang hilang). Dipakai efek visual
+        /// benang (kilat dan semburan serat di titik gigitan) tanpa harus mengenal MothBrain.
+        /// </summary>
+        public static event Action<Vector3, float> ThreadBittenAt;
+
+        /// <summary>Versi berposisi dari ThreadCut: titik potong di dunia (posisi bilah gunting).</summary>
+        public static event Action<Vector3> ThreadCutAt;
+
         public static void RaiseThreadBitten(float amount) => ThreadBitten?.Invoke(amount);
         public static void RaiseThreadCut() => ThreadCut?.Invoke();
+
+        /// <summary>Picu ThreadBitten lalu ThreadBittenAt (pendengar lama tetap menerima event yang sama).</summary>
+        public static void RaiseThreadBitten(float amount, Vector3 at)
+        {
+            ThreadBitten?.Invoke(amount);
+            ThreadBittenAt?.Invoke(at, amount);
+        }
+
+        /// <summary>Picu ThreadCut lalu ThreadCutAt (pendengar lama tetap menerima event yang sama).</summary>
+        public static void RaiseThreadCut(Vector3 at)
+        {
+            ThreadCut?.Invoke();
+            ThreadCutAt?.Invoke(at);
+        }
 
         /// <summary>Pemain menjatuhkan ngengat (panjang benang yang dikembalikan).</summary>
         public static event Action<float> MothDefeated;
@@ -131,6 +154,8 @@ namespace Untai.AI
         {
             ThreadBitten = null;
             ThreadCut = null;
+            ThreadBittenAt = null;
+            ThreadCutAt = null;
             MothDefeated = null;
         }
     }

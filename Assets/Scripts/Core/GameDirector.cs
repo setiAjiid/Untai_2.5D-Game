@@ -42,6 +42,9 @@ namespace Untai.Core
         public DDAController Dda { get; private set; }
         public LevelBuilder Level { get; private set; }
         public EnemySpawner Spawner { get; private set; }
+        public Fx.VfxDirector Vfx { get; private set; }
+        public Fx.GameFeel Feel { get; private set; }
+        public UI.PlayerHud Hud { get; private set; }
 
         void Awake()
         {
@@ -84,16 +87,29 @@ namespace Untai.Core
 
             GetOrAdd<DebugTools.DebugHud>().thread = Thread;
             GetOrAdd<DebugTools.AIDebugLines>(); // LOS dan jalur A* di Game view (ikut F1)
-            // HUD pemain selalu tampil (F1 hanya menyembunyikan HUD debug).
-            var hud = GetOrAdd<UI.PlayerHud>();
-            hud.health = Health;
-            hud.thread = Thread;
+            // HUD pemain (uGUI) selalu tampil (F1 hanya menyembunyikan HUD debug): pakai yang ada di scene,
+            // jika tidak dari prefab UiTheme (Untai > Setup UI) atau dibangun dari kode.
+            Hud = FindAnyObjectByType<UI.PlayerHud>();
+            if (Hud == null) Hud = UI.UiBuilder.InstantiateHud();
+            Hud.Bind(Health, Thread);
+            // Transisi singkat saat respawn (murni visual; teleport dan nyawa tetap diurus PlayerHealth).
+            Health.BeforeRespawn += OnBeforeRespawn;
             GetOrAdd<DebugTools.DemoHotkeys>();
             // Esc / Start: menu pause dengan daftar shortcut, kembali ke Title, dan keluar game.
             GetOrAdd<PauseMenu>();
             // F10: bandingkan seed yang sama di difficulty mudah dan sulit (berdampingan).
             GetOrAdd<SeedComparison>();
             CameraRig.SideFollowCamera.Attach(Player.transform);
+            // Game feel (murni presentasi): shake kamera, zoom ayun, dan reduceMotion lewat GameFeel;
+            // efek partikel bertema kain/wol dari pool yang dibuat sekali lewat VfxDirector.
+            // Squash and stretch Gelendong (tulang Spool) setelah Animator.
+            if (Player.GetComponent<PlayerSquash>() == null) Player.gameObject.AddComponent<PlayerSquash>();
+            // Bayangan bulat penanda titik pendaratan.
+            if (Player.GetComponent<Fx.BlobShadow>() == null) Player.gameObject.AddComponent<Fx.BlobShadow>();
+            Feel = GetOrAdd<Fx.GameFeel>();
+            Feel.Bind(Player, Camera.main);
+            Vfx = GetOrAdd<Fx.VfxDirector>();
+            Vfx.Bind(Player);
 
             // Parameter awal DDA diterapkan sebelum chunk pertama dirakit.
             Dda.Initialize();
@@ -108,14 +124,19 @@ namespace Untai.Core
         public void BuildLevel(int seed, int levelNumber)
         {
             CancelInvoke(nameof(NextLevel));
+            CancelInvoke(nameof(CoverBeforeNextLevel));
             _levelComplete = false;
             Player.InputEnabled = true;
             Tracker.BeginLevel();
             Health.ResetFull();
             Level.BuildLevel(seed, levelNumber);
+            if (Vfx != null) Vfx.ClearAll();
+            if (Feel != null) Feel.ResetFeel();
             var cam = Camera.main != null ? Camera.main.GetComponent<CameraRig.SideFollowCamera>() : null;
             if (cam != null) cam.Snap();
             Flash("LEVEL " + levelNumber + "  |  SEED " + seed);
+            // Masuk level: layar dibuka dari kain gelap (menutupi perakitan chunk dan kamera yang melompat).
+            UI.ScreenFader.Dip(1f);
         }
 
         // ---------------- Game loop ----------------
@@ -124,13 +145,20 @@ namespace Untai.Core
         [Tooltip("Scene Title Screen (menu pause > Kembali ke Title).")]
         public string titleSceneName = "TitleScreen";
         bool _levelComplete;
-        string _message = "";
-        float _messageUntil;
-        GUIStyle _messageStyle;
         readonly System.Random _seedRng = new System.Random();
 
         void OnEnable() => GameEvents.GoalReached += OnGoalReached;
         void OnDisable() => GameEvents.GoalReached -= OnGoalReached;
+
+        void OnDestroy()
+        {
+            if (Health != null) Health.BeforeRespawn -= OnBeforeRespawn;
+        }
+
+        void OnBeforeRespawn() => UI.ScreenFader.Dip(0.85f);
+
+        /// <summary>Tutup layar tepat sebelum level berikutnya dirakit; BuildLevel membukanya lagi.</summary>
+        void CoverBeforeNextLevel() => UI.ScreenFader.FadeTo(1f);
 
         void OnGoalReached()
         {
@@ -139,6 +167,7 @@ namespace Untai.Core
             Player.InputEnabled = false;
             Flash("LEVEL " + Level.LevelNumber + " SELESAI!  Lanjut ke level berikutnya...", nextLevelDelay);
             Invoke(nameof(NextLevel), nextLevelDelay);
+            Invoke(nameof(CoverBeforeNextLevel), Mathf.Max(0f, nextLevelDelay - UI.UiTheme.Active.fadeDuration));
         }
 
         /// <summary>Seed level berikutnya diturunkan dari seed sekarang (deterministik).</summary>
@@ -148,27 +177,10 @@ namespace Untai.Core
         public void RestartLevel() => BuildLevel(Level.Seed, Level.LevelNumber);
         public void NewRandomSeed() => BuildLevel(_seedRng.Next(1000, 99999), Level.LevelNumber);
 
-        /// <summary>Pesan singkat di tengah layar.</summary>
+        /// <summary>Pesan singkat di atas tengah layar (banner HUD pemain).</summary>
         public void Flash(string message, float duration = 2f)
         {
-            _message = message;
-            _messageUntil = Time.time + duration;
-        }
-
-        void OnGUI()
-        {
-            if (Time.time > _messageUntil) return;
-            if (_messageStyle == null)
-            {
-                _messageStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 26, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold
-                };
-                _messageStyle.normal.textColor = new Color(1f, 0.9f, 0.4f);
-            }
-            var r = new Rect(0f, Screen.height * 0.25f, Screen.width, 50f);
-            GUI.Box(new Rect(Screen.width * 0.2f, r.y, Screen.width * 0.6f, r.height), GUIContent.none);
-            GUI.Label(r, _message, _messageStyle);
+            if (Hud != null) Hud.ShowBanner(message, duration);
         }
     }
 }

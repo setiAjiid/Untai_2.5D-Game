@@ -150,7 +150,7 @@ namespace Untai.EditorTools
             if (sourceName == "Far_Glow")
             {
                 mat.EnableKeyword("_EMISSION");
-                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; // URP 17 membuang _EMISSION bila flag None
                 mat.SetColor("_EmissionColor", c.linear * WindowGlowIntensity);
             }
             else

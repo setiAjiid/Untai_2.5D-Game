@@ -121,6 +121,7 @@ namespace Untai.AI
         float _phase;
 
         Renderer _body;
+        Material _bodyTemplate; // bahan flanel model; warna aksi hanya mengganti warna dasarnya
         Transform _wingL, _wingR;
         TextMesh _label;
 
@@ -155,6 +156,7 @@ namespace Untai.AI
             if (visual != null)
             {
                 m._body = visual.bodyRenderer;
+                m._bodyTemplate = visual.bodyRenderer.sharedMaterial;
                 m._wingL = visual.wingL;
                 m._wingR = visual.wingR;
             }
@@ -229,7 +231,7 @@ namespace Untai.AI
         {
             Action = a;
             LastDecision = reason;
-            if (_body != null) _body.sharedMaterial = Prims.Mat(ActionColor(a));
+            if (_body != null) _body.sharedMaterial = Prims.MatLike(_bodyTemplate, ActionColor(a));
             if (_label != null)
             {
                 _label.text = "M" + Id + " " + ActionLabel(a);
@@ -484,7 +486,7 @@ namespace Untai.AI
             _lastBite = Time.time;
             _scaredUntil = Time.time + 1.5f; // kenyang, menjauh sebentar
             Bites++;
-            AIEvents.RaiseThreadBitten(amount);
+            AIEvents.RaiseThreadBitten(amount, transform.position);
             SetAction(MothAction.Flee, "menggigit benang -" + amount.ToString("0.0"));
             var director = GameDirector.Instance;
             if (director != null) director.Flash("Ngengat menggigit benang! -" + amount.ToString("0.0"));
@@ -510,7 +512,7 @@ namespace Untai.AI
             }
             _stolen = 0f;
             _fallSpeed = 2f;
-            _body.sharedMaterial = Prims.Mat(DefeatedColor);
+            _body.sharedMaterial = Prims.MatLike(_bodyTemplate, DefeatedColor);
             if (_label != null)
             {
                 _label.text = "M" + Id + " KO";

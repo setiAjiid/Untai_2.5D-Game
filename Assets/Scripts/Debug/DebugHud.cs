@@ -5,6 +5,7 @@ using Untai.Data;
 using Untai.DDA;
 using Untai.Level;
 using Untai.Thread;
+using Untai.UI;
 
 namespace Untai.DebugTools
 {
@@ -12,6 +13,8 @@ namespace Untai.DebugTools
     /// HUD debug berbasis OnGUI yang menampilkan alur integrasi:
     /// Player Performance -> DDA -> parameter PCG &amp; AI -> Gameplay.
     /// Teks dibangun ulang tiap 0,2 detik dengan StringBuilder agar tidak alokasi per frame.
+    /// Gaya panel flanel berjahit dari <see cref="DebugGui"/> (senada dengan UI uGUI). F1 (DemoHotkeys)
+    /// menyembunyikan/menampilkan HUD ini beserta legenda tombol demo dan garis debug AI; defaultnya tampil.
     /// </summary>
     public class DebugHud : MonoBehaviour
     {
@@ -24,7 +27,6 @@ namespace Untai.DebugTools
         readonly GUIContent _content = new GUIContent("");
         float _nextRefresh;
         GUIStyle _style;
-        GUIStyle _boxStyle;
         GameplayParameters _previous;
         float _changeTime = -100f;
 
@@ -278,18 +280,18 @@ namespace Untai.DebugTools
         void OnGUI()
         {
             if (!Visible) return;
+            DebugGui.Begin();
             if (_style == null)
             {
                 _style = new GUIStyle(GUI.skin.label) { richText = true, fontSize = 12, wordWrap = false };
-                _style.normal.textColor = Color.white;
-                _boxStyle = new GUIStyle(GUI.skin.box);
+                _style.normal.textColor = UiTheme.Active.textLight;
             }
             var content = _content;
-            float h = _style.CalcHeight(content, PanelWidth - 16f) + 12f;
-            GUI.Box(new Rect(8f, 8f, PanelWidth, h), GUIContent.none, _boxStyle);
-            GUI.Box(new Rect(8f, 8f, PanelWidth, h), GUIContent.none, _boxStyle); // dua lapis agar lebih gelap
-            GUI.Label(new Rect(16f, 12f, PanelWidth - 16f, h), content, _style);
+            float h = _style.CalcHeight(content, PanelWidth - 24f) + 20f;
+            DebugGui.Panel(new Rect(8f, 8f, PanelWidth, h));
+            GUI.Label(new Rect(20f, 16f, PanelWidth - 24f, h), content, _style);
             DrawFlowBanner();
+            DebugGui.End();
         }
 
         const float PanelWidth = 600f;
@@ -306,19 +308,16 @@ namespace Untai.DebugTools
             float w = 150f, gap = 22f;
             float x = Screen.width - (w * 4f + gap * 3f) - 10f;
             float y = 10f;
-            Color old = GUI.color;
             for (int i = 0; i < FlowStages.Length; i++)
             {
                 bool lit = since >= i * 0.5f && since < 3f;
-                GUI.color = lit ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 1f, 1f, 0.75f);
-                GUI.Box(new Rect(x + i * (w + gap), y, w, 26f), FlowStages[i]);
+                DebugGui.Chip(new Rect(x + i * (w + gap), y, w, 26f), FlowStages[i], lit);
                 if (i < FlowStages.Length - 1)
                 {
-                    GUI.color = Color.white;
-                    GUI.Label(new Rect(x + i * (w + gap) + w + 4f, y + 3f, gap, 22f), "->");
+                    bool nextLit = since >= (i + 1) * 0.5f && since < 3f;
+                    DebugGui.Thread(new Rect(x + i * (w + gap) + w + 3f, y, gap - 6f, 26f), nextLit);
                 }
             }
-            GUI.color = old;
         }
     }
 }

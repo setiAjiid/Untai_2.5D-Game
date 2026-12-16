@@ -105,16 +105,20 @@ namespace Untai.DebugTools
         void OnGUI()
         {
             if (!DebugHud.Visible) return;
+            DebugGui.Begin();
             if (_style == null)
             {
                 _style = new GUIStyle(GUI.skin.label) { fontSize = 12 };
-                _style.normal.textColor = new Color(1f, 1f, 1f, 0.9f);
+                _style.normal.textColor = Untai.UI.UiTheme.Active.textLight;
             }
             var r = new Rect(8f, Screen.height - 50f, Screen.width - 16f, 42f);
-            GUI.Box(r, GUIContent.none);
-            GUI.Label(new Rect(16f, r.y + 4f, r.width - 16f, 18f), Legend, _style);
-            GUI.Label(new Rect(16f, r.y + 21f, r.width - 16f, 18f),
-                "Main: A/D gerak, Space lompat, tahan Shift/J dekat jangkar (bola biru) untuk mengayun, W/S gulung/ulur, Space lepas; Shift/J dekat peti + tahan S = tarik peti", _style);
+            DebugGui.Panel(r);
+            GUI.Label(new Rect(20f, r.y + 4f, r.width - 24f, 18f), Legend, _style);
+            GUI.Label(new Rect(20f, r.y + 21f, r.width - 24f, 18f), PlayLegend, _style);
+            DebugGui.End();
         }
+
+        const string PlayLegend =
+            "Main: A/D gerak, Space lompat, tahan Shift/J dekat jangkar (bola biru) untuk mengayun, W/S gulung/ulur, Space lepas; Shift/J dekat peti + tahan S = tarik peti";
     }
 }

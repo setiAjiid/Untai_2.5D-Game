@@ -116,6 +116,7 @@ GameObject:
   - component: {fileID: 687782210718106380}
   - component: {fileID: 4905500372675579695}
   - component: {fileID: 2560789923898906427}
+  - component: {fileID: 6562333371231567427}
   m_Layer: 0
   m_Name: Goal
   m_TagString: Untagged
@@ -189,6 +190,19 @@ MonoBehaviour:
   spinSpeed: 50
   bobHeight: 0.06
   bobSpeed: 1.6
+--- !u!114 &6562333371231567427
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7025945381430546810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e1d2f9bf32d5d24cb08ffccd1e5f418, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Untai.Core.ToonOutline
+  outlineMaterial: {fileID: 2100000, guid: 49f6ec71c2b8fbc418dd53ce9b15ebf4, type: 2}
 --- !u!1001 &4336047295105902445
 PrefabInstance:
   m_ObjectHideFlags: 0

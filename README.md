@@ -42,13 +42,14 @@ berupa primitif (kapsul dan kubus) sebagai placeholder.
 | DDA | `Assets/Scripts/DDA` | Pencatat performa, skor kesulitan rolling window, pemetaan ke parameter |
 | AI | `Assets/Scripts/AI` | Penjaga (HFSM + perception + memory), Ngengat (Utility AI + A\* + steering), Gunting (FSM penjaga jangkar), `AIProfile` (perilaku dari DDA), `Perception2D` (Line of Sight), `NavGrid2D` (grid + A\*), `Steering2D`, spawner |
 | Data | `Assets/Scripts/Data` | `GameplayParameters` (sumber tunggal parameter) dan `PrefabLibrary` (daftar prefab) |
-| Debug | `Assets/Scripts/Debug` | HUD debug dan tombol demo |
-| UI | `Assets/Scripts/UI` | `PlayerHud`: nyawa, bar benang, level dan seed, umpan balik damage |
+| Debug | `Assets/Scripts/Debug` | HUD debug (OnGUI bergaya panel flanel, F1 tampil/sembunyi) dan tombol demo |
+| UI | `Assets/Scripts/UI` | `UiTheme` (satu sumber gaya), `PlayerHud` uGUI (nyawa kancing, gulungan benang, level dan seed, umpan balik), `PauseMenuView`, `ScreenFader` (transisi), Title Screen |
 | Title | `Assets/Scripts/Title` | `TitleManager`: tombol Title Screen dan kolom seed opsional |
-| CameraRig | `Assets/Scripts/CameraRig` | Kamera follow samping |
+| CameraRig | `Assets/Scripts/CameraRig` | Kamera follow samping, screen shake dan zoom ayun |
+| Fx | `Assets/Scripts/Fx` | Game feel: efek partikel kain/wol, hitstop, reduce motion, bayangan pendaratan |
 | Core | `Assets/Scripts/Core` | `GameDirector` (perakit sistem dan game loop), event global, input, `GameLaunch` (seed dari Title Screen) |
 | Editor | `Assets/Scripts/Editor` | Menu Untai: generator chunk, prefab, material, dan isi scene |
-| Prefab | `Assets/Prefabs/{Characters,Level,Thread}` | Player, Enemy / Platform, Checkpoint, Goal, Trap, KillZone / Anchor, ThreadPickup |
+| Prefab | `Assets/Prefabs/{Characters,Level,Thread,UI}` | Player, Enemy / Platform, Checkpoint, Goal, Trap, KillZone / Anchor, ThreadPickup |
 | Material | `Assets/Materials` | Satu material per warna (pemain, state enemy, tingkat platform, dll.) |
 
 Detail struktur folder: [docs/STRUCTURE.md](docs/STRUCTURE.md).
@@ -92,15 +93,35 @@ Prototipe siap demo (Project EAS). Yang sudah berjalan:
   emisi sorotan, dan benang bertekstur wol berpilin
 - [x] **Polish visual Batch 2**: latar berlapis (dinding wallpaper berjendela di kejauhan dengan parallax, meja kerja
   berisi perkakas jahit raksasa di tengah, jarum dan pita yang sesekali lewat di depan kamera), deterministik dari seed
-- [ ] Companion Utility AI, aset visual lain, audio, efek (belum, opsional)
+- [x] **Post-processing** hangat dan lembut: profil `VP_Untai` (Neutral, color grading hangat, Bloom khusus sorotan,
+  Vignette cokelat, DoF latar jauh), SSAO, SMAA, dan Volume di `Untai_Main` serta `TitleScreen`
+- [x] **Material bahan**: kain, wol, kayu, logam, kertas, dan kilap dengan normal map prosedural (tenun, serat wol,
+  serat kayu) lewat menu **Untai > Setup Material Polish**
+- [x] **Shading toon dan outline**: Shader Graph `SG_UntaiToon` (pita cahaya lembut, bayangan URP, rim hangat) dan
+  outline cokelat tua di karakter serta objek interaktif lewat menu **Untai > Setup Toon Shading**
+- [x] **Polish benang**: tekstur pilinan berbulu dengan normal map serat dan outline cokelat tua, status lewat warna
+  (menipis pucat lalu merah berdenyut, tegang bergetar, garis kait lebih terang dan tebal), kilat dan sentakan saat
+  digigit Ngengat, potongan benang yang jatuh saat diputus Gunting, dan partikel serat wol lewat menu
+  **Untai > Setup Thread Polish** (lihat [Tampilan benang](#tampilan-benang))
+- [x] **Game feel**: debu kapas saat lompat dan mendarat, serat wol dan kedip putih saat kena damage, kilau dan
+  spiral benang saat pickup, konfeti benang di checkpoint dan goal, jejak angin saat lepas ayunan, debu melayang,
+  screen shake berbasis trauma, zoom saat berayun, hitstop, squash and stretch Gelendong, dan bayangan bulat penanda
+  pendaratan, dengan toggle `reduceMotion` (lihat [Game Feel](#game-feel)) lewat menu **Untai > Setup Game Feel FX**
+- [x] **UI bertema kerajinan jahit**: satu sumber gaya `UiTheme`, panel flanel berjahit putus-putus dengan sudut bulat
+  dan bayangan lembut, HUD uGUI (nyawa kancing yang retak dan jatuh, gulungan benang yang menyusut), menu pause uGUI
+  dengan navigasi keyboard/gamepad, Title Screen dengan Gelendong idle, panel HUD debug senada, dan transisi layar
+  (lihat [UI dan HUD](#ui-dan-hud)) lewat menu **Untai > Setup UI**
+- [ ] Font bertema (rounded/tulisan tangan, OFL) belum ada di repo: UI memakai LiberationSans sementara
+  (lihat [Font](#font))
+- [ ] Companion Utility AI, aset visual lain, audio (belum, opsional)
 
 ## Cara Menjalankan
 
 1. Buka proyek dengan **Unity 6000.3.23f1**.
-2. Buka scene `Assets/Scenes/TitleScreen.unity` lalu tekan **Play**. Alur scene:
-   - **Start Game**: membuka `Untai_Main` dengan seed acak (atau seed dari kolom input bila diisi).
-   - **Start Game - Set Seed**: membuka `Untai_Main` dengan seed tetap 12345 (atau seed dari kolom input).
-   - **Exit**: keluar dari game. Di dalam permainan, **Esc** kembali ke Title Screen.
+2. Buka scene `Assets/Scenes/TitleScreen.unity` lalu tekan **Play**. Alur scene (mouse, atau Atas/Bawah dan Enter):
+   - **Mulai**: membuka `Untai_Main` dengan seed acak (atau seed dari kolom input bila diisi).
+   - **Mulai dengan Seed**: membuka `Untai_Main` dengan seed tetap 12345 (atau seed dari kolom input).
+   - **Keluar**: keluar dari game. Di dalam permainan, **Esc** membuka menu pause (ada **Kembali ke Title**).
 3. `Untai_Main.unity` juga bisa dimainkan langsung (seed acak karena `GameDirector.randomStartSeed = true`).
    Hierarchy scene berisi `GameDirector`, `Player` (instance prefab), `Main Camera` (dengan
    `SideFollowCamera`), `KillZone`, `Directional Light`, dan `Global Volume`. Objek level hasil PCG
@@ -137,8 +158,10 @@ Sebagian besar pengaturan sudah otomatis. Yang masih perlu dilakukan sendiri:
 - **Build Settings:** urutan otomatis `TitleScreen` (indeks 0) lalu `Untai_Main`. Jika belum, jalankan
   **Untai > Fix Build Settings Scene Order**.
 - **Title Screen:** bila tombol tidak membuka `Untai_Main` atau kolom seed belum ada, jalankan
-  **Untai > Fix Title Wiring** (mengatur `TitleManager`, `randomStartSeed`, Build Settings, dan membuat
-  kolom input seed).
+  **Untai > Fix Title Wiring** (mengatur `TitleManager`, `randomStartSeed`, Build Settings, membuat kolom input seed,
+  dan memastikan onClick ketiga tombol tanpa menggandakan listener). Tata letak bertema diatur **Untai > Setup UI**.
+- **UI (HUD, menu pause, transisi, Title Screen):** jalankan **Untai > Setup UI** setelah mengubah `UiTheme` atau
+  menaruh font baru. Tanpa menu ini game tetap jalan: HUD, menu pause, dan transisi dibangun dari kode saat Play.
 - **Prefab pickup benang dan peti tarik:** jalankan **Untai > Build Prefabs and Scene** sekali agar
   `ThreadPickup.prefab` dan `PullCrate.prefab` dibuat dan dipasang di `PrefabLibrary`. Tanpa prefab,
   keduanya tetap muncul sebagai primitif.
@@ -575,24 +598,24 @@ Suasana "meja jahit saat senja": latar biru tua yang memudar ke horizon abu hang
 dan karakter kayu yang menonjol di depan latar yang lebih dingin.
 
 ```
-Assets/Scripts/Editor/VisualPolishSetup.cs   menu Untai > Setup Visual Polish (semua angka di bagian atas)
+Assets/Scripts/Editor/VisualPolishSetup.cs   menu Untai > Setup Visual Polish dan Untai > Setup Post Processing
 Assets/Art/Environment/T_SkyGradient.png     gradien latar per elevasi, dipakai skybox Panoramic
 Assets/Art/Environment/M_SkyGradient.mat
 Assets/Settings/VP_Untai.asset               profil post-processing Global Volume di Untai_Main
-Assets/Art/Thread/T_Yarn.png                 tekstur wol berpilin (abu-abu, diwarnai warna vertex)
-Assets/Art/Thread/M_ThreadYarn.mat           URP Particles/Unlit, dipasang ke ThreadRenderer.lineMaterial
+Assets/Art/Thread/T_Yarn.png                 tekstur wol berpilin lama (abu-abu, tanpa alpha)
+Assets/Art/Thread/M_ThreadYarn.mat           dipasang ke ThreadRenderer.lineMaterial
 ```
+
+Setup Visual Polish membangun `M_ThreadYarn` dari `T_Yarn` lalu langsung menjalankan **Untai > Setup Thread Polish**,
+sehingga hasil akhirnya tetap material benang yang baru (lihat [Tampilan benang](#tampilan-benang)).
 
 - **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Visual Polish**. Aman diulang: tekstur,
   material, dan profil diperbarui, bukan diduplikasi. Scene `Untai_Main` dibuka dan disimpan otomatis.
 - **Isi:** latar skybox gradien dan fog linear (mulai 28 unit, jadi level di jarak kamera ~17 tetap bersih),
-  matahari hangat dengan bayangan lembut, ambient Trilight, profil Volume (Tonemapping Neutral, Color
-  Adjustments, Bloom ber-threshold 1, Vignette hangat, Split Toning, Depth of Field hanya untuk objek
-  sangat jauh), MSAA 4x di `PC_RPAsset`, dithering kamera, dan SSAO di `PC_Renderer`.
-- **Sorotan bersinar:** `M_AnchorHighlight`, `M_CheckpointActive`, dan `M_PullCrateHighlight` diberi emisi HDR
-  sehingga hanya objek itu yang tertangkap Bloom. Material lain tidak bersinar.
+  matahari hangat dengan bayangan lembut, ambient Trilight, dan benang wol. Di akhir, menu ini menjalankan
+  seluruh langkah **Untai > Setup Post Processing** (lihat bagian [Post-processing](#post-processing)).
 - **Benang:** `ThreadRenderer` memakai `LineTextureMode.Tile`; panjang satu pilinan diatur `twistLength`
-  (default 0,25 unit). Warna wol dan peringatan merah saat benang menipis tetap dari warna vertex.
+  (default 0,25 unit). Warna wol dan status benang dari warna vertex (detail di [Tampilan benang](#tampilan-benang)).
 - **Menyetel:** ubah angka di Inspector (`VP_Untai`, Directional Light, `PC_Renderer` > SSAO) untuk mencoba,
   lalu salin nilai yang cocok ke konstanta di `VisualPolishSetup.cs` agar tidak tertimpa saat menu diulang.
 
@@ -660,6 +683,152 @@ Assets/Scripts/Editor/BackdropSetup.cs               menu Untai > Setup Backdrop
   `blender --background --factory-startup --python Art/Blender/scripts/backdrop_mid_build.py -- <root proyek>`
   (juga `backdrop_far_build.py` dan `backdrop_near_build.py`), lalu jalankan ulang **Untai > Setup Backdrop**.
 
+## Post-processing
+
+Suasana hangat dan lembut "meja jahit di sore hari". Semua langkah ada di menu **Untai > Setup Post Processing**
+(`Assets/Scripts/Editor/VisualPolishSetup.cs`, semua angka berupa konstanta di bagian atas skrip).
+
+- **Pemasangan:** hentikan Play, lalu jalankan menu. Aman diulang: profil, SSAO, kamera, dan Volume diperbarui, bukan
+  diduplikasi. Scene `Untai_Main` dan `TitleScreen` dibuka, disetel, dan disimpan otomatis, lalu scene yang sedang
+  terbuka dikembalikan. Menu ini tidak menyentuh prefab, chunk, atau skrip runtime. `SampleSceneProfile` (milik
+  template URP) tidak dipakai lagi dan tidak diubah.
+- **Profil `Assets/Settings/VP_Untai.asset`** (dipasang di Global Volume kedua scene):
+
+  | Override | Nilai utama |
+  |---|---|
+  | Tonemapping | Neutral |
+  | Color Adjustments | post exposure +0,2, contrast +10, saturation +10, color filter putih hangat (1; 0,97; 0,92) |
+  | Bloom | threshold 1,1, intensity 0,4, scatter 0,6, high quality filtering, tint hangat |
+  | Vignette | intensity 0,28, smoothness 0,4, warna cokelat tua (0,16; 0,09; 0,06) |
+  | Split Toning | bayangan biru keunguan, highlight oranye hangat, balance 0 |
+  | Shadows Midtones Highlights | bayangan sedikit kebiruan (0,95; 0,98; 1,07) |
+  | Depth of Field | Gaussian, mulai 22,1, penuh 47,0, max radius 1 |
+  | Film Grain | Thin1, intensity 0,08 (`FilmGrainEnabled = false` untuk mematikan) |
+
+  Motion Blur, Chromatic Aberration, Lens Distortion, dan Panini tidak dipakai; bila pernah ditambahkan ke profil,
+  menu membuangnya.
+- **Neutral, bukan ACES:** ACES menambah kontras, menggelapkan midtone, dan menggeser hue (oranye kayu dan emas
+  condong ke merah, kuning sorotan jadi terlalu jenuh). Digabung dengan contrast dan saturation +10, palet kain jadi
+  berat. Neutral menjaga warna dasar model; kehangatan diatur sendiri lewat color filter dan split toning.
+- **Depth of Field:** jarak dihitung dari `offset` dan `pitch` `SideFollowCamera` (dibaca dari komponennya, jadi ikut
+  bila kamera disetel ulang). Kedalaman pandang bidang Z = (Z - offset.z) cos(pitch) + offset.y sin(pitch). Bidang
+  main Z 0 berada di ~17,2 dan tetap tajam. Blur mulai di Z +5 (~22,1) dan penuh di Z +30 (~47,0), jadi dinding jauh
+  Z 38 kabur penuh, sedangkan dekorasi tengah Z 3 sampai 8 hanya sedikit lembut di bagian belakangnya.
+- **Bloom hanya untuk sorotan:** threshold sedikit di atas 1 karena knee lunak URP mulai sekitar setengah threshold,
+  sehingga kayu yang tersorot matahari tidak ikut berpendar. Emisi HDR diberikan ke `M_AnchorHighlight` (muka kancing
+  Jangkar terjangkau), `M_CheckpointActive` (lilitan Checkpoint aktif), `M_PullCrateHighlight` (panel Peti yang bisa
+  dikait), `Goal-Goal_Gold` (badan medali Goal), dan `M_Goal` (Goal cadangan). Warna emisinya adalah warna dasar
+  yang dinormalkan, dengan kanal terkuat 3 (Goal 2,5); warna dasar tidak diubah.
+- **Keyword `_EMISSION`:** URP 17 hanya mempertahankan keyword ini bila flag GI material memuat emisi. Dengan flag
+  `None`, Unity membuangnya saat material divalidasi ulang dan sorotan berhenti bersinar. Karena itu menu ini (dan
+  `BackdropSetup` untuk jendela `M_Backdrop_Far_Glow`) memakai `RealtimeEmissive`, yang tidak berefek lain karena
+  proyek tidak memakai realtime GI.
+- **SSAO** di `PC_Renderer`: intensity 0,6, radius 0,3, sumber Depth Normals, normal dan sampel Medium, blur High
+  (bilateral). Hasilnya bayangan kontak di celah platform dan di bawah kaki karakter.
+- **Anti-aliasing:** SMAA High di kamera `Untai_Main` dan `TitleScreen`, dengan Render Post Processing, HDR, dan
+  dithering menyala. MSAA di `PC_RPAsset` diturunkan dari 4x (Batch 1) ke 1 supaya tidak membayar dua kali; naikkan
+  `PcMsaaSamples` bila tepi tipis masih berkedip. `TitleScreen` sebelumnya tidak punya kamera (hanya Canvas overlay),
+  jadi menu membuat `Main Camera` berlatar hitam beserta Global Volume.
+- **Verifikasi:** jalankan menu, buka `TitleScreen`, tekan Play, lalu masuk ke game. Bandingkan dengan sebelum menu
+  dijalankan (atau matikan sementara Global Volume): sorotan Jangkar, Checkpoint aktif, Peti, dan medali Goal
+  berpendar, platform biasa tidak; tepi layar menggelap cokelat; latar jauh kabur sedangkan pemain dan platform tetap
+  tajam; ada bayangan kontak di celah platform.
+- **Menyetel:** coba angka di Inspector (`VP_Untai`, `PC_Renderer` > SSAO), lalu salin nilai yang cocok ke konstanta
+  di `VisualPolishSetup.cs` agar tidak tertimpa saat menu diulang.
+
+## Material
+
+Setiap material digolongkan ke satu bahan "alat jahit" agar kain terlihat lembut, kayu agak halus, dan logam
+mengkilap. Warna dasar, emisi, dan shader (URP Lit) tidak diubah; hanya bahannya.
+
+```
+Assets/Scripts/Editor/MaterialPolishSetup.cs    menu Untai > Setup Material Polish, tabel bahan, generator normal map
+Assets/Scripts/Editor/BoxUVPostprocessor.cs     UV kotak (meter) + tangent saat impor FBX statis
+Assets/Scripts/Core/BoxUV.cs                    proyeksi UV bersama (juga dipakai PlatformVisual untuk mesh 9-slice)
+Assets/Art/Textures/T_FabricWeave_N.png         anyaman polos 8 x 8 benang (dibuat menu, seamless 256 x 256)
+Assets/Art/Textures/T_WoolFiber_N.png           serat wol halus
+Assets/Art/Textures/T_Wood_N.png                serat kayu tipis
+```
+
+| Bahan | Smoothness | Metallic | Normal map | Normal Scale | Tiling per meter | Contoh |
+|---|---|---|---|---|---|---|
+| Kain / flanel | 0,12 | 0 | `T_FabricWeave_N` | 0,5 | 2 | platform kain (`M_Platform*`), badan Penjaga (`M_Enemy*`), Ngengat, bantalan Jebakan, panel Peti, bendera Goal, sepatu Gelendong |
+| Wol / benang | 0,1 | 0 | `T_WoolFiber_N` | 0,45 | 3 | lilitan Gelendong, Pickup, lilitan Checkpoint (`M_Checkpoint*`), jahitan, antena dan kaki Ngengat |
+| Kayu | 0,32 | 0 | `T_Wood_N` | 0,3 | 1,5 | kepala dan badan Gelendong, kancing Jangkar (`M_Anchor*`), gagang Gunting, rangka Peti, tiang Checkpoint |
+| Logam | 0,65 | 0,9 | - | - | - | jarum, bilah Gunting, kuningan, bidal Penjaga, medali Goal |
+| Kertas / cat matte | 0,05 | 0 | - | - | - | karton dan label platform, label Peti, tinta, pipi dan mulut Gelendong |
+| Kilap (enamel, manik) | 0,72 | 0 | - | - | - | mata, kilau mata, kepala peniti |
+
+Pemetaan lengkap nama material ke bahan ada di tabel `Table` di `MaterialPolishSetup.cs`. Material latar
+(`M_Backdrop_*`, diatur `BackdropSetup`), langit, `M_ThreadYarn` (Particles/Unlit), dan `M_Thread` (Sprites) tidak
+disentuh.
+
+- **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Material Polish**. Aman diulang. Menu ini:
+  - membuat ketiga normal map dari kode (import type Normal map, wrap Repeat, mipmap; file hanya ditulis bila berubah);
+  - mengekstrak material embedded `Gelendong.fbx`, `Penjaga.fbx`, dan `Platform.fbx` ke folder `Materials` di samping
+    FBX (`Gelendong-M_Gel_*.mat`, `Penjaga-M_Penjaga_*.mat`, `Platform-Platform_*.mat`) lewat remap importer. Menu
+    setup model tidak membuang remap, jadi aman dijalankan ulang;
+  - mengimpor ulang FBX yang belum punya UV, lalu menjalankan **Setup Platform Model** bila slot material
+    `PlatformVisual` masih menunjuk material embedded lama;
+  - menyetel semua material sesuai tabel. Material yang belum ada di tabel dilaporkan sebagai peringatan di Console.
+- **UV:** model Blender statis (Gunting, Ngengat, Jangkar, Checkpoint, Pickup, Peti, Jebakan, Goal, Platform)
+  diekspor tanpa UV, padahal normal map butuh UV dan tangent. `BoxUVPostprocessor` memproyeksikan tiap segitiga ke
+  bidang sumbu terdekat dalam satuan meter saat impor, jadi kerapatan pola sama di semua model. Gelendong dan Penjaga
+  (ber-rig) memakai UV Blender sendiri; menu mengukur meter per satuan UV keduanya dan menskalakan tiling materialnya
+  (termasuk `M_Enemy*`). Mesh platform disusun ulang saat runtime, jadi `PlatformVisual` menghitung UV dari posisi
+  akhir agar anyaman tidak melar di platform panjang.
+- **Warna runtime:** material Inspector (`PlatformVisual`, `EnemyBrain`, `Anchor`, `Checkpoint`, `PullCrate`) tetap
+  dirujuk dan ikut disetel. Warna yang dibuat dari kode (aksi Ngengat, state Gunting, kedipan putih Penjaga, state
+  Penjaga tanpa material) kini memakai `Prims.MatLike`, yaitu salinan material model dengan warna dasar lain,
+  sehingga tetap terbaca sebagai flanel atau baja, bukan plastik.
+- **Verifikasi:** jalankan menu, buka `Untai_Main`, tekan Play, lalu lihat dari jarak kamera normal: platform dan
+  Penjaga matte dengan tekstur tenun halus (bukan kilap plastik), lilitan benang paling kusam, kayu sedikit memantul,
+  jarum dan bilah Gunting mengkilap dengan pantulan langit. Ganti state musuh (dekati Penjaga, Ngengat, Gunting) dan
+  pastikan warnanya berubah tanpa kembali mengkilap. Console harus bebas peringatan "belum ada di tabel".
+- **Menyetel:** ubah angka di `Profiles` (smoothness, metallic, Normal Scale, tiling per meter) atau pindahkan nama
+  material di `Table`, lalu jalankan menu lagi. Perubahan langsung di Inspector akan tertimpa saat menu diulang.
+
+### Shading Toon dan Outline
+
+```
+Assets/Art/Shaders/SG_UntaiToon.shadergraph   Shader Graph URP Unlit + Custom Function (shader "Untai/SG_UntaiToon")
+Assets/Art/Shaders/UntaiToonLighting.hlsl     pencahayaan toon: pita, bayangan URP, SSAO, specular, pantulan, rim
+Assets/Art/Shaders/UntaiToonOutline.shader    outline inverted hull "Untai/Toon Outline"
+Assets/Art/Shaders/M_ToonOutline.mat          dibuat menu
+Assets/Scripts/Core/ToonOutline.cs            membuat renderer outline saat objek dibuat
+Assets/Scripts/Editor/ToonShadingSetup.cs     menu Untai > Setup Toon Shading dan Untai > Revert Toon Shading
+```
+
+- **Shader toon:** 2 atau 3 pita cahaya dari main light dengan tepi lembut (`_ToonBands`, `_ToonSoftness`),
+  menerima bayangan URP (keyword `_MAIN_LIGHT_SHADOWS`, `_MAIN_LIGHT_SHADOWS_CASCADE`, `_SHADOWS_SOFT`) dan SSAO,
+  memberi bayangan lewat pass ShadowCaster, ambient dari probe dikali `_ShadowTint`, sorot berpita yang mengikuti
+  Smoothness (kain hampir tanpa sorot, logam tegas), pantulan lingkungan untuk logam dan bahan kilap, rim hangat
+  tipis (`_RimColor`, `_RimStrength`, `_RimWidth`), dan Emission HDR untuk Bloom. Input memakai nama URP Lit
+  (`_BaseColor`, `_BaseMap`, `_BumpMap`, `_BumpScale`, `_Smoothness`, `_Metallic`, `_EmissionColor`), jadi material
+  Fase A cukup diganti shader-nya, dan Setup Material Polish tetap bisa dijalankan ulang sesudahnya.
+- **Outline: inverted hull lewat renderer kedua.** Komponen `ToonOutline` di root prefab membuat child `Outline` di
+  setiap renderer model: mesh yang sama (untuk skinned mesh juga tulang yang sama) dengan `M_ToonOutline` di semua
+  submesh. Shader menggeser sisi belakang mesh sepanjang normal di ruang layar, sehingga tebal garis konstan dalam
+  piksel (2,2 px pada 1080p, ikut skala tinggi layar) dan berwarna cokelat tua. Alasan memilih cara ini:
+  - Renderer Feature harus memilih objek lewat layer, padahal layer dipakai gameplay (raycast, collider).
+  - Slot material tambahan hanya menggambar ulang submesh terakhir, padahal model Untai punya banyak submesh.
+  - Renderer kedua tidak menyentuh material asli, jadi penukaran material saat runtime (warna state musuh, sorotan
+    jangkar, checkpoint aktif, peti) tetap bekerja.
+
+  Status `enabled` renderer asli disalin tiap frame, jadi kedipan pemain ikut menyembunyikan garisnya. Shader outline
+  juga menulis depth (pass DepthOnly dan DepthNormals) supaya Depth of Field tidak mengaburkan garis. Outline
+  dipasang di `Player`, `Enemy`, `Scissors`, `Moth`, `Anchor`, `ThreadPickup`, `Checkpoint`, `PullCrate`, `Goal`, dan
+  `Trap`, tidak di platform dan latar.
+- **Pemasangan:** jalankan **Setup Material Polish** dulu, lalu **Untai > Setup Toon Shading**. Aman diulang.
+  Material latar (`M_Backdrop_*`) tetap URP Lit karena kabur oleh DoF. **Untai > Revert Toon Shading** mengembalikan
+  material ke URP Lit dan melepas outline, untuk membandingkan sebelum dan sesudah.
+- **Verifikasi:** jalankan menu, buka `Untai_Main`, tekan Play. Bayangan pada karakter dan platform tampak bertingkat
+  (bukan gradasi halus), tepi karakter dan objek interaktif bergaris cokelat tua yang tebalnya sama di mana pun di
+  layar, platform tanpa garis. Dekati musuh: warna state berganti tanpa garis hilang, dan saat pemain terkena damage
+  garisnya ikut berkedip.
+- **Menyetel:** konstanta di `ToonShadingSetup.cs` (pita, softness, warna bayangan, rim per bahan, warna dan tebal
+  outline), lalu jalankan menu lagi.
+
 ## Mekanik Benang
 
 - Benang terikat pada checkpoint aktif dan **terurai mengikuti jalur** yang benar-benar dilalui pemain.
@@ -694,10 +863,60 @@ Assets/Scripts/Editor/BackdropSetup.cs               menu Untai > Setup Backdrop
 
 ### Tampilan benang
 
-Benang wol (tebal 0,12) bergradasi dari titik tambat ke pemain dan dihaluskan dengan Catmull-Rom. Titik jejak
-yang dicatat saat pemain di tanah digambar sedikit di atas permukaan. Segmen kendur ke pemain menggantung sesuai
-sisa benang, garis kait ke jangkar atau peti hampir lurus, ada simpul kecil di checkpoint, dan partikel serat
-muncul saat mengait atau melepas.
+Benang wol (inti 0,12) bergradasi dari titik tambat ke pemain dan dihaluskan dengan Catmull-Rom, lalu disampel
+ulang dengan jarak merata (`resampleSpacing` 0,1) supaya kunci gradien, kurva lebar, dan getaran per titik jatuh
+tepat di tempatnya. Titik jejak yang dicatat saat pemain di tanah digambar sedikit di atas permukaan. Segmen kendur
+ke pemain menggantung sesuai sisa benang, garis kait ke jangkar atau peti hampir lurus, dan ada simpul kecil di
+checkpoint.
+
+```
+Assets/Scripts/Thread/ThreadRenderer.cs        render, status, efek gigitan dan potongan (field [Tooltip] di Inspector)
+Assets/Scripts/Editor/ThreadPolishSetup.cs     menu Untai > Setup Thread Polish
+Assets/Art/Thread/T_YarnTwist.png              pilinan RGBA: inti 75% (dua helai, tepi gelap) + bulu di kanal alpha
+Assets/Art/Thread/T_YarnTwist_N.png            normal map serat dari tinggi helai
+Assets/Art/Thread/T_WoolFiberFx.png            sprite serat wol keriting untuk partikel
+Assets/Art/Thread/M_ThreadYarn.mat             URP Particles/Simple Lit, alpha clip 0,5, normal map
+Assets/Art/Thread/M_ThreadYarnOutline.mat      URP Particles/Unlit opaque polos (garis outline)
+Assets/Art/Thread/M_ThreadFiberFx.mat          URP Particles/Unlit transparan (partikel serat)
+```
+
+- **Material:** garis utama memakai tekstur pilinan dengan bulu berupa alpha clip, jadi tetap opaque dan menulis
+  depth (Depth of Field tidak mengaburkannya). Lebarnya `width x fuzzWidthScale` (1,33) agar inti tetap 0,12 dan
+  bulu mencuat di tepi. Normal map serat aktif karena shader Simple Lit dan `generateLightingData` di LineRenderer.
+  Bila lighting scene terasa menggelapkan benang, set `UseLitYarn = false` di `ThreadPolishSetup.cs` (kembali ke
+  Unlit tanpa normal map; bayangan helai tetap terlukis di tekstur).
+- **Terbaca di latar terang dan gelap:** tepi helai di tekstur lebih gelap, dan garis kedua `ThreadOutline` di
+  belakang benang (tebal `outlineWidth` 0,022 per sisi, warna `outlineColor` cokelat tua 0,24/0,14/0,08) meniru
+  outline inverted hull karakter (`M_ToonOutline`). LineRenderer tidak punya mesh tertutup, jadi outline dibuat
+  sebagai garis sendiri, bukan lewat `ToonOutline`.
+- **Status lewat warna dan bentuk** (di atas gradasi `woolColorTether` -> `woolColor`):
+  - **Normal:** wol oranye hangat.
+  - **Menipis** (sisa di bawah `lowThreshold` 20%): separuh pertama memucat ke `paleColor`, separuh kedua memerah ke
+    `tautColor`; benang menipis sampai `lowMinWidth` dan berdenyut lebar (`pulseWidth`) serta warna (`pulseColor`)
+    dengan frekuensi naik dari `pulseMinHz` 1,2 ke `pulseMaxHz` 3,2 Hz.
+  - **Tegang** (`IsTaut`): titik-titik sepanjang `tautShakeLength` 1,6 unit dekat pemain bergetar sinus kecil
+    (`tautShakeAmplitude` 0,03, `tautShakeHz` 13); ujung di pemain tetap menempel.
+  - **Terkait** (ayun di jangkar atau tarik peti): garis kait dicampur `hookColor` dan `hookWidthScale` 1,3 kali lebih
+    tebal, sehingga jelas terpasang.
+- **Gigitan Ngengat:** `MothBrain.Bite()` memicu `AIEvents.ThreadBittenAt(posisi, panjang)` (versi berposisi dari
+  `ThreadBitten`; `ThreadRenderer` tidak mengenal `MothBrain`). Di titik benang terdekat: semburan `biteFiberCount`
+  serat, kilat putih selama `biteFlashDuration` 0,15 detik (sejauh `biteFlashRadius` di sepanjang benang), lalu benang
+  tersentak ke arah ngengat dan memantul teredam selama `biteJerkDuration` 0,3 detik.
+- **Potongan Gunting:** `ScissorsBrain.Cut()` memicu `AIEvents.ThreadCutAt(posisi bilah)` setelah `ThreadCut`. Karena
+  ayunan sudah dilepas sebelum event, geometri garis kait diambil dari frame sebelumnya. Garis dipotong di titik
+  terdekat bilah menjadi dua potongan dari pool (`cutPiecePoolSize` 4 LineRenderer, verlet sederhana): sisi jangkar
+  tetap tertambat lalu ujungnya memantul balik dan menjuntai, sisi pemain terlempar melengkung lalu jatuh. Keduanya
+  jatuh selama `cutFallTime` 0,4 detik lalu memudar dan menipis selama `cutFadeTime` 0,2 detik, plus serpihan
+  `cutFiberCount` serat di titik potong.
+- **Partikel serat:** satu ParticleSystem (`maxFxParticles` 48) dengan sprite `T_WoolFiberFx`, dipancarkan manual
+  lewat `Emit` saat mengait, melepas, digigit, dan dipotong; serat melambat, berputar, lalu memudar.
+- **Tanpa alokasi per frame:** buffer titik, gradien (8 kunci tetap), kurva lebar, dan pool potongan dibuat sekali di
+  `Awake`.
+- **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Thread Polish**. Aman diulang: tekstur ditulis ulang
+  deterministik, material diperbarui di tempat, dan field `lineMaterial`, `outlineMaterial`, `fiberMaterial` di
+  `Player.prefab` hanya diisi bila masih kosong (nilai lain di prefab tidak disentuh).
+- **Menyetel:** semua angka di atas adalah field `ThreadRenderer` di Inspector `Player.prefab`; bentuk tekstur di
+  konstanta `ThreadPolishSetup.cs` (porsi inti, peluang dan kemiringan bulu, kekuatan normal map).
 
 ## Game AI
 
@@ -820,11 +1039,151 @@ tampil (F1). Garis digambar di atas semua objek:
 | Cyan (oranye bila parsial) | Jalur A\* Ngengat; kotak = waypoint yang sedang dituju |
 | Kuning | Vektor kecepatan hasil steering Ngengat |
 
-## HUD Pemain
+## Game Feel
 
-`PlayerHud` selalu tampil (F1 hanya menyembunyikan HUD debug): kotak nyawa di kiri bawah, bar sisa benang
-yang memerah saat hampir habis, serta level dan seed di pojok kanan bawah. Saat terkena damage layar berkedip
-merah, hati yang hilang berkedip, dan karakter berkedip selama kebal. Pesan singkat muncul saat respawn.
+Setiap aksi pemain diberi umpan balik visual supaya terasa berbobot dan terbaca. Semuanya murni presentasi:
+kecepatan, lompat, damage, AI, PCG, dan DDA tidak berubah. Komponen dipasang otomatis oleh `GameDirector` saat Play
+(scene dan prefab tidak diubah), berhenti berlangganan event di `OnDisable`, dan dibersihkan saat respawn, level
+baru, serta kembali ke Title Screen.
+
+```
+Assets/Scripts/Fx/GameFeel.cs             toggle reduceMotion, trauma shake dari event, hitstop
+Assets/Scripts/Fx/VfxDirector.cs          pool ParticleSystem (dibuat sekali) dan kedip putih damage
+Assets/Scripts/Fx/BlobShadow.cs           bayangan bulat penanda titik pendaratan
+Assets/Scripts/Fx/FxTextures.cs           tekstur partikel prosedural (dipakai menu dan fallback runtime)
+Assets/Scripts/CameraRig/CameraJuice.cs   screen shake (offset visual) dan zoom saat berayun
+Assets/Scripts/Player/PlayerSquash.cs     squash and stretch lewat skala tulang Spool
+Assets/Scripts/Editor/GameFeelSetup.cs    menu Untai > Setup Game Feel FX
+Assets/Art/Fx/                            T_FxPuff, T_FxSparkle, T_FxSoftDot, T_FxThreadBit, T_FxShadow + material M_Fx*
+Assets/Data/Resources/Untai/FxLibrary.asset   material yang dipakai VfxDirector dan BlobShadow
+```
+
+- **Event baru (notifikasi saja):** `PlayerMotor.Jumped`, `PlayerMotor.Landed(kecepatan jatuh)`,
+  `ThreadSwing.Released(denganDorongan)`, dan `GameEvents.ThreadPickedUp(posisi, bonus)`. Fisika gerak tidak berubah.
+- **Efek partikel** (`VfxDirector`, satu ParticleSystem per jenis efek, dipancarkan lewat `Emit` tanpa alokasi):
+  - Mendarat: kepulan debu kapas, jumlah dan ukuran naik dari `minLandSpeed` 3 ke `maxLandSpeed` 22. Lompat:
+    `jumpPuffCount` kepulan kecil di kaki.
+  - Kena damage: `damageFiberCount` serat wol warna benang beterbangan dan model berkedip putih selama
+    `flashDuration` 0,12 detik (emisi lewat MaterialPropertyBlock; hull outline tidak ikut).
+  - Pickup benang: kilau bintang additive (ikut Bloom) dan potongan benang merah muda yang naik berpilin (pool 3 sistem
+    spiral bergilir).
+  - Checkpoint aktif: `checkpointConfetti` potongan benang aneka warna (`confettiPalette`). Goal: `goalConfetti` 80
+    dengan lontaran `goalConfettiSpeed` 1,4 kali.
+  - Lepas ayunan dengan Space: garis angin tipis (stretched billboard) selama `streakDuration` 0,28 detik.
+  - Ambient: satu sistem debu melayang ringan yang mengikuti kamera (`ambientDust`, maks 80 partikel).
+- **Screen shake** (`CameraJuice`): trauma 0..1, getaran = trauma kuadrat x `maxShakeOffset`/`maxShakeRoll` dengan noise
+  Perlin, berkurang `traumaDecay` per detik. Pemicu di `GameFeel`: damage 0,45, mati 0,6 (kecuali mati simulasi F2),
+  benang diputus 0,35, digigit 0,12, mendarat keras (kecepatan jatuh di atas `hardLandSpeed` 15) hingga 0,3. Shake
+  hanya ditambahkan ke posisi akhir kamera; posisi follow `SideFollowCamera` disimpan terpisah, jadi dead zone dan
+  look-ahead tidak terganggu.
+- **Zoom ayun:** FOV turun `swingFovDelta` 3 derajat selama berayun lalu kembali dengan SmoothDamp.
+- **Hitstop:** saat kena serangan, `Time.timeScale` dikali `hitstopTimeScale` 0,05 selama `hitstopDuration` 0,065
+  detik waktu nyata. Tidak dimulai saat pause (timeScale 0), tidak pernah menulis 0, menyimpan dan mengembalikan nilai
+  sebelumnya, dan bila selesai ketika Esc/F10 sedang terbuka, pemulihan ditunda sampai pause ditutup.
+- **Squash and stretch:** pegas teredam pada skala tulang `Spool` (memanjang saat lompat dan jatuh cepat, memipih
+  saat mendarat, volume dijaga). Dijalankan setelah Animator dan dikalikan ke skala hasil animasi, jadi klip Land
+  tetap terlihat. Sumbu tegak tulang dicari otomatis; tanpa tulang Spool dipakai root model, collider tidak disentuh.
+- **Bayangan pendaratan:** raycast ke bawah mencari permukaan, lalu elips gelap lembut menghadap kamera diletakkan di
+  tepi atas depan permukaan itu tepat di bawah pemain (kamera hampir sejajar dengan permukaan atas platform, jadi
+  bayangan yang rebah di atasnya tidak akan terlihat). Elips mengecil ke `minSizeScale` dan memudar sampai
+  `maxHeight` 9 unit; saat menapak dibuat lebih tipis (`groundedAlphaScale`). Dirender sebagai satu partikel.
+- **Reduce motion:** centang `reduceMotion` pada komponen `GameFeel` (di objek `GameDirector` saat Play) untuk
+  mematikan screen shake dan hitstop. Efek partikel, zoom ayun, dan squash tetap jalan; masing-masing punya pengali
+  intensitas sendiri (`CameraJuice.shakeIntensity`, `PlayerSquash.intensity`).
+- **Pemasangan:** hentikan Play, lalu jalankan **Untai > Setup Game Feel FX**. Aman diulang: tekstur ditulis ulang
+  deterministik, material diperbarui di tempat, dan slot `FxLibrary` hanya diisi bila masih kosong (slot `fiber`
+  memakai `M_ThreadFiberFx` dari Setup Thread Polish). Tanpa menu ini game tetap jalan dengan tekstur yang sama
+  dibuat di memori (fallback); aset dibutuhkan untuk build agar shader partikel ikut terbawa.
+- **Menyetel:** semua angka adalah field `[Tooltip]` di Inspector `GameFeel`, `VfxDirector` (objek `GameDirector`),
+  `CameraJuice` (Main Camera), serta `PlayerSquash` dan `BlobShadow` (Player) saat Play. Untuk nilai tetap, tambahkan
+  komponen tersebut ke scene/prefab lebih dulu; GameDirector hanya menambah komponen yang belum ada.
+
+## UI dan HUD
+
+Seluruh UI bertema kerajinan jahit dan memakai satu sumber gaya: panel flanel cokelat tua bersudut bulat dengan tepi
+jahitan putus-putus dan bayangan lembut, tombol linen krem yang berubah menjadi wol oranye saat dipilih (dengan jarum
+kecil yang bergoyang), dan aksen benang oranye. Semua Canvas memakai Screen Space Overlay dengan CanvasScaler
+1920x1080 match 0,5, jadi tetap terbaca dari 1280x720 sampai 2560x1440 dan di rasio 16:10.
+
+```
+Assets/Scripts/UI/UiTheme.cs          ScriptableObject gaya: warna, ukuran, spasi, huruf, durasi animasi, font, sprite, prefab
+Assets/Scripts/UI/UiSprites.cs        sprite 9-slice prosedural (panel, jahitan, bayangan, kancing, gulungan, bar wol, jarum)
+Assets/Scripts/UI/UiBuilder.cs        pembangun Canvas HUD, menu pause, dan transisi (dipakai menu editor dan fallback runtime)
+Assets/Scripts/UI/PlayerHud.cs        HUD pemain uGUI
+Assets/Scripts/UI/LifeButton.cs       satu nyawa sebagai kancing (retak lalu jatuh saat hilang)
+Assets/Scripts/UI/PauseMenuView.cs    tampilan menu pause (logika jeda tetap di Core/PauseMenu.cs)
+Assets/Scripts/UI/ScreenFader.cs      transisi layar kain gelap (bertahan antar scene)
+Assets/Scripts/UI/UiButtonFx.cs       animasi tombol terpilih/disorot (waktu tak berskala)
+Assets/Scripts/UI/TitleScreenView.cs  seleksi awal dan animasi hiasan Title Screen
+Assets/Scripts/UI/TitleGelendong.cs   Gelendong idle di Title Screen
+Assets/Scripts/Debug/DebugGui.cs      gaya panel IMGUI untuk HUD debug, legenda tombol demo, dan F10
+Assets/Scripts/Editor/UiSetup.cs      menu Untai > Setup UI
+Assets/Scripts/Editor/UiFontSetup.cs  menu Untai > Setup UI Font
+Assets/Scripts/Editor/TitleScreenSetup.cs  tata letak dan diorama Title Screen (dipanggil Setup UI)
+Assets/Art/UI/                        T_Ui*.png (sprite) dan M_UiTitleText.mat (material judul)
+Assets/Prefabs/UI/                    UI_GameHud, UI_PauseMenu, UI_ScreenFader
+Assets/Data/Resources/Untai/UiTheme.asset   tema aktif yang dimuat saat runtime
+```
+
+**HUD pemain** (`PlayerHud`, selalu tampil; F1 hanya menyembunyikan HUD debug):
+
+- **Nyawa** sebagai kancing baju berwarna (oranye, sage, biru, ungu, berulang) di panel kiri bawah, di atas soket
+  jahitan putus-putus. Kancing yang hilang berkedip putih, retak, lalu jatuh berputar dan memudar selama
+  `lostHeartBlinkTime`; kancing yang kembali (respawn, level baru) muncul dengan efek pop.
+- **Benang**: gulungan kayu yang lilitan wolnya menyusut bersama bar wol berpilin. Di bawah `lowThreadRatio` warnanya
+  memucat lalu memerah dan berdenyut (makin cepat saat makin habis) dan bingkai bar menyala merah. Angka sisa benang
+  kecil di samping bar.
+- **Level dan seed** di label kanan bawah, bersama petunjuk **Esc** untuk menu.
+- **Umpan balik**: vignette merah saat terkena damage (`flashDuration`, `flashAlpha`), pesan "Kembali ke checkpoint"
+  dengan fade (`respawnMessageTime`), banner pesan `GameDirector.Flash` (level baru, goal, tombol demo), chip
+  **BENANG TEGANG**, dan petunjuk tutorial ayun.
+- Field Inspector lama dipertahankan dengan nama yang sama; ukuran (`heartSize`, `heartGap`, `barWidth`, `barHeight`)
+  kini dalam unit referensi 1920x1080, bukan pixel layar.
+- Tanpa alokasi per frame: teks hanya diubah saat nilainya berubah (angka benang lewat `TMP_Text.SetText` berformat),
+  fade lewat CanvasGroup, dan elemen yang tak terlihat dinonaktifkan.
+- `GameDirector` memakai `PlayerHud` yang ada di scene, jika tidak menginstansiasi `UI_GameHud` dari `UiTheme`, atau
+  membangunnya dari kode bila prefab belum dibuat. Fallback OnGUI lama sudah dihapus.
+
+**Menu pause** (`PauseMenu` + `PauseMenuView`): Esc atau Start membuka panel "Jeda" dengan empat tombol (Lanjutkan,
+Ulang level, Kembali ke Title, Keluar game) dan daftar kontrol serta tombol demo. Navigasi lewat EventSystem dan
+`InputSystemUIInputModule` (Atas/Bawah atau W/S atau D-pad melingkar, Enter atau South untuk menjalankan, mouse yang
+melintas ikut memilih), angka 1-4 langsung menjalankan tombol. Selama pause timeScale 0; animasi memakai waktu tak
+berskala. Input pemain dikembalikan setelah frame menu ditutup, jadi Enter/Space penutup menu tidak ikut menjadi lompat.
+EventSystem dibuat otomatis bila scene belum punya.
+
+**Transisi** (`ScreenFader`, kain gelap dengan gulungan kecil yang berputar): layar dibuka saat masuk level (termasuk
+F5/F6/F7 dan level berikutnya), ditutup sebentar saat respawn (mati, F2, R), ditutup menjelang level berikutnya setelah
+goal (tanpa mengubah `nextLevelDelay`), serta menutup lalu membuka saat pindah scene Title <-> Untai_Main. Murni
+presentasi: waktu, input, dan urutan gameplay tidak berubah. Klik ganda selama transisi diabaikan.
+
+**Title Screen**: kolom kiri berisi judul "Untai" dengan benang wol bergelombang dan jarum, subjudul, panel flanel
+berisi kolom seed dan tombol Mulai, Mulai dengan Seed, dan Keluar; tombol Mulai langsung terpilih untuk
+keyboard/gamepad. Di kanan, diorama `TitleDiorama` berisi Gelendong idle di atas meja kerja dengan bantal jarum,
+gulungan, kancing, gunting, dan dinding wallpaper berjendela dari prefab latar Untai_Main, dengan lighting hangat yang
+sama.
+
+**HUD debug** tetap OnGUI dan isinya tidak berubah (panel [1] sampai [5] dan banner alur Performance -> DDA ->
+Parameter -> Gameplay), kini dengan panel flanel gelap berjahit dan chip alur yang menyala oranye. **F1** (sudah
+dipakai `DemoHotkeys`, tidak bentrok dengan InputReader) menyembunyikan atau menampilkannya bersama legenda tombol demo
+dan garis debug AI untuk demo visual; defaultnya tampil. Panel ikut memudar saat transisi layar.
+
+**Pemasangan dan penyetelan:** hentikan Play, ubah nilai di `Assets/Data/Resources/Untai/UiTheme.asset` bila perlu,
+lalu jalankan **Untai > Setup UI**. Aman diulang: sprite ditulis ulang deterministik, warna/ukuran tema yang sudah
+diedit tidak ditimpa, slot sprite hanya diisi bila kosong, prefab UI dibangun ulang dari tema, objek Title Screen
+dipakai ulang berdasarkan nama (onClick tombol dan seed input tidak diputus), dan diorama dibangun ulang. `Untai_Main`
+tidak diubah.
+
+### Font
+
+UI memakai satu font teks dan satu font judul dari `UiTheme`. Repo belum berisi font bertema, jadi sementara dipakai
+**LiberationSans SDF** bawaan TextMesh Pro. Untuk memakai font bertema:
+
+1. Pilih font rounded atau tulisan tangan berlisensi **SIL Open Font License (OFL)**, lalu taruh file `.ttf`/`.otf`
+   di `Assets/Art/Fonts` (sertakan file lisensinya, misal `OFL.txt`). File yang namanya mengandung `Title`, `Display`,
+   atau `Heading` dipakai untuk judul; satu file saja berarti dipakai untuk keduanya.
+2. Jalankan **Untai > Setup UI Font** (membuat `<nama> SDF.asset` dengan atlas dinamis, LiberationSans sebagai
+   fallback, dan memperbarui material judul `M_UiTitleText`), lalu **Untai > Setup UI** agar prefab dan Title Screen
+   memakai font baru.
 
 ## Kontrol
 
@@ -836,7 +1195,7 @@ merah, hati yang hilang berkedip, dan karakter berkedip selama kebal. Pesan sing
 | Shift / J dekat peti + tahan S | Kaitkan benang ke peti (menyala kuning), tahan S untuk menariknya; lepas Shift/J untuk melepas |
 | W/S | Gulung/ulur tali saat mengayun |
 | R | Respawn di checkpoint |
-| Esc / Start (gamepad) | Menu pause: lanjutkan, ulang level, kembali ke Title, keluar game, plus daftar semua shortcut |
+| Esc / Start (gamepad) | Menu pause: lanjutkan, ulang level, kembali ke Title, keluar game, plus daftar semua shortcut (Atas/Bawah, Enter/South, atau 1-4) |
 
 ## Tombol Demo
 
